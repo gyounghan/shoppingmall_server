@@ -13,6 +13,7 @@ import {
   Body,
   BadRequestException,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { WishlistService } from './wishlist.service';
 import { WishlistItemResponseDto } from './dto/wishlist-item-response.dto';
 import { MergeWishlistDto } from './dto/merge-wishlist.dto';
@@ -22,6 +23,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @Controller('wishlist')
 @UseGuards(OptionalJwtAuthGuard)
+@Throttle({ default: { ttl: 60000, limit: 30 } })
 export class WishlistController {
   constructor(private readonly wishlistService: WishlistService) {}
 

@@ -14,6 +14,7 @@ import {
   ParseUUIDPipe,
   BadRequestException,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { CartService } from './cart.service';
 import { CreateCartItemDto } from './dto/create-cart-item.dto';
 import { UpdateCartItemDto } from './dto/update-cart-item.dto';
@@ -25,6 +26,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @Controller('cart')
 @UseGuards(OptionalJwtAuthGuard)
+@Throttle({ default: { ttl: 60000, limit: 30 } })
 export class CartController {
   constructor(private readonly cartService: CartService) {}
 

@@ -9,7 +9,11 @@ import {
   HttpStatus,
   UseGuards,
   Req,
+  ForbiddenException,
+  Logger,
+  Ip,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { PaymentsService } from './payments.service';
 import { PreparePaymentDto } from './dto/prepare-payment.dto';
 import { PreparePaymentResponseDto } from './dto/prepare-payment-response.dto';
@@ -18,15 +22,29 @@ import { RefundPaymentDto } from './dto/refund-payment.dto';
 import { WebhookPaymentDto } from './dto/webhook-payment.dto';
 import { PaymentResponseDto } from './dto/payment-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../auth/entities/user.entity';
 
+/** KG이니시스 웹훅 허용 IP 대역 */
+const INICIS_WEBHOOK_IPS = [
+  '118.129.210.',
+  '183.109.71.',
+  '211.219.96.',
+  '127.0.0.1',        // 로컬 테스트
+  '::1',              // 로컬 IPv6
+  '::ffff:127.0.0.1', // 로컬 IPv4-mapped
+];
+
 @Controller('payments')
 export class PaymentsController {
+  private readonly logger = new Logger(PaymentsController.name);
+
   constructor(private readonly paymentsService: PaymentsService) {}
 
   @Post('prepare')
+  @UseGuards(OptionalJwtAuthGuard)
   @HttpCode(HttpStatus.CREATED)
   async prepare(
     @Body() dto: PreparePaymentDto,
@@ -37,6 +55,7 @@ export class PaymentsController {
   }
 
   @Post('approve')
+  @Throttle({ default: { ttl: 60000, limit: 10 } })
   @HttpCode(HttpStatus.OK)
   async approve(@Body() dto: ApprovePaymentDto): Promise<PaymentResponseDto> {
     return this.paymentsService.approve(dto);
@@ -44,7 +63,17 @@ export class PaymentsController {
 
   @Post('webhook/inicis')
   @HttpCode(HttpStatus.OK)
-  async webhook(@Body() dto: WebhookPaymentDto): Promise<{ status: string }> {
+  async webhook(
+    @Body() dto: WebhookPaymentDto,
+    @Ip() ip: string,
+  ): Promise<{ status: string }> {
+    // IP 화이트리스트 검증
+    const isAllowed = INICIS_WEBHOOK_IPS.some((prefix) => ip.startsWith(prefix));
+    if (!isAllowed) {
+      this.logger.warn(`웹훅 차단 - 허용되지 않은 IP: ${ip}`);
+      throw new ForbiddenException('허용되지 않은 IP입니다.');
+    }
+
     await this.paymentsService.handleWebhook(dto);
     return { status: 'OK' };
   }
@@ -60,14 +89,20 @@ export class PaymentsController {
   }
 
   @Get('order/:orderId')
+  @UseGuards(JwtAuthGuard)
   async findByOrderId(
     @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Req() req: any,
   ): Promise<PaymentResponseDto[]> {
-    return this.paymentsService.findByOrderId(orderId);
+    return this.paymentsService.findByOrderIdWithAuth(orderId, req.user.id, req.user.role);
   }
 
   @Get(':id')
-  async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<PaymentResponseDto> {
-    return this.paymentsService.findOne(id);
+  @UseGuards(JwtAuthGuard)
+  async findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: any,
+  ): Promise<PaymentResponseDto> {
+    return this.paymentsService.findOneWithAuth(id, req.user.id, req.user.role);
   }
 }

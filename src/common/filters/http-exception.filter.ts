@@ -12,6 +12,7 @@ import { AppException } from '../exceptions/app.exception';
 @Catch(HttpException)
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
+  private readonly isProduction = process.env.NODE_ENV === 'production';
 
   catch(exception: HttpException, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
@@ -29,14 +30,18 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const errorCode =
       exception instanceof AppException ? exception.errorCode : undefined;
 
-    const errorBody = {
+    const errorBody: Record<string, unknown> = {
       success: false,
       statusCode: status,
       ...(errorCode && { errorCode }),
       message,
-      path: request.url,
       timestamp: new Date().toISOString(),
     };
+
+    // 프로덕션에서는 path 노출하지 않음
+    if (!this.isProduction) {
+      errorBody.path = request.url;
+    }
 
     if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
       this.logger.error(`[${request.method}] ${request.url}`, exception.stack);

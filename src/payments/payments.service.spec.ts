@@ -5,6 +5,7 @@ import { InicisService } from './services/inicis.service';
 import { PaymentStatus } from './entities/payment.entity';
 import { OrderStatus } from '../orders/entities/order.entity';
 import { PaymentMethod } from './enums/payment-method.enum';
+import { ForbiddenException } from '@nestjs/common';
 import {
   OrderNotFoundException,
   OrderAlreadyPaidException,
@@ -422,6 +423,65 @@ describe('PaymentsService', () => {
       mockPaymentsRepository.findById.mockResolvedValue(null);
 
       await expect(service.findOne('nonexistent')).rejects.toThrow(PaymentNotFoundException);
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────
+  // 인가 검증 (findByOrderIdWithAuth / findOneWithAuth)
+  // ─────────────────────────────────────────────────────────────
+  describe('findByOrderIdWithAuth', () => {
+    it('본인 주문의 결제를 조회한다', async () => {
+      mockPaymentsRepository.findOrder.mockResolvedValue(mockOrder);
+      mockPaymentsRepository.findByOrderId.mockResolvedValue([mockPayment]);
+
+      const result = await service.findByOrderIdWithAuth('order-123', 'user-123', 'customer');
+
+      expect(result).toHaveLength(1);
+    });
+
+    it('관리자는 타인 주문도 조회할 수 있다', async () => {
+      mockPaymentsRepository.findOrder.mockResolvedValue(mockOrder);
+      mockPaymentsRepository.findByOrderId.mockResolvedValue([mockPayment]);
+
+      const result = await service.findByOrderIdWithAuth('order-123', 'other-user', 'admin');
+
+      expect(result).toHaveLength(1);
+    });
+
+    it('타인 주문 조회 시 ForbiddenException을 던진다', async () => {
+      mockPaymentsRepository.findOrder.mockResolvedValue(mockOrder);
+
+      await expect(
+        service.findByOrderIdWithAuth('order-123', 'other-user', 'customer'),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('주문이 없으면 OrderNotFoundException을 던진다', async () => {
+      mockPaymentsRepository.findOrder.mockResolvedValue(null);
+
+      await expect(
+        service.findByOrderIdWithAuth('nonexistent', 'user-123', 'customer'),
+      ).rejects.toThrow(OrderNotFoundException);
+    });
+  });
+
+  describe('findOneWithAuth', () => {
+    it('본인 결제를 조회한다', async () => {
+      mockPaymentsRepository.findById.mockResolvedValue(mockPayment);
+      mockPaymentsRepository.findOrder.mockResolvedValue(mockOrder);
+
+      const result = await service.findOneWithAuth('pay-123', 'user-123', 'customer');
+
+      expect(result.id).toBe('pay-123');
+    });
+
+    it('타인 결제 조회 시 ForbiddenException을 던진다', async () => {
+      mockPaymentsRepository.findById.mockResolvedValue(mockPayment);
+      mockPaymentsRepository.findOrder.mockResolvedValue(mockOrder);
+
+      await expect(
+        service.findOneWithAuth('pay-123', 'other-user', 'customer'),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 });
