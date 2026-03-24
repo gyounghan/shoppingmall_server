@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { AppException } from '../exceptions/app.exception';
 
 @Catch(HttpException)
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -24,9 +25,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
         ? (exceptionResponse as any).message
         : exception.message;
 
+    // AppException이면 errorCode 포함, 아니면 생략
+    const errorCode =
+      exception instanceof AppException ? exception.errorCode : undefined;
+
     const errorBody = {
       success: false,
       statusCode: status,
+      ...(errorCode && { errorCode }),
       message,
       path: request.url,
       timestamp: new Date().toISOString(),
