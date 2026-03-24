@@ -16,6 +16,8 @@ export enum PaymentStatus {
   COMPLETED = 'COMPLETED',
   FAILED = 'FAILED',
   REFUNDED = 'REFUNDED',
+  EXPIRED = 'EXPIRED',
+  NET_CANCELLED = 'NET_CANCELLED',
 }
 
 @Entity('payments')

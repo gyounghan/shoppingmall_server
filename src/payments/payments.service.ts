@@ -1,4 +1,5 @@
 import { Injectable, Logger, ForbiddenException } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { Payment, PaymentStatus } from './entities/payment.entity';
 import { OrderStatus } from '../orders/entities/order.entity';
 import { UserRole } from '../auth/entities/user.entity';
@@ -100,7 +101,7 @@ export class PaymentsService {
   }
 
   /**
-   * 결제 승인 — KG이니시스 승인 API 호출 + Payment/Order 상태 업데이트
+   * 결제 승인 — KG이니시스 승인 API 호출 + Payment/Order 트랜잭션 업데이트 + 망취소
    */
   async approve(dto: ApprovePaymentDto): Promise<PaymentResponseDto> {
     const { paymentId, authToken, authUrl, timestamp, mid, orderNumber, price } = dto;
@@ -136,7 +137,7 @@ export class PaymentsService {
       throw new PaymentApprovalFailedException(result.resultCode, result.resultMsg);
     }
 
-    // 승인 성공 — Payment 업데이트
+    // 승인 성공 — Payment 데이터 세팅
     payment.status = PaymentStatus.COMPLETED;
     payment.pgTid = result.tid;
     payment.pgResultCode = result.resultCode;
@@ -148,14 +149,72 @@ export class PaymentsService {
     payment.buyerName = result.buyerName ?? payment.buyerName;
     payment.buyerEmail = result.buyerEmail ?? payment.buyerEmail;
 
-    await this.paymentsRepository.save(payment);
+    // Payment + Order 상태를 트랜잭션으로 원자적 업데이트
+    // 실패 시 망취소(Net Cancel)로 PG 승인 자동 취소
+    try {
+      await this.paymentsRepository.approveWithTransaction(payment, OrderStatus.PAID);
+    } catch (dbError) {
+      this.logger.error(
+        `DB 저장 실패 — 망취소 시도: paymentId=${paymentId}, tid=${result.tid}`,
+        dbError instanceof Error ? dbError.stack : undefined,
+      );
 
-    // Order 상태 업데이트
-    await this.paymentsRepository.updateOrderStatus(payment.orderId, OrderStatus.PAID);
+      await this.executeNetCancel(result.tid, serverPrice, paymentId);
+
+      throw new PaymentApprovalFailedException(
+        'DB_SAVE_FAILED',
+        'PG 승인 후 DB 저장 실패로 망취소 처리되었습니다. 다시 시도해주세요.',
+      );
+    }
 
     this.logger.log(`결제 승인 완료 - paymentId: ${paymentId}, tid: ${result.tid}`);
 
     return new PaymentResponseDto(payment);
+  }
+
+  /**
+   * 망취소 — PG 승인 성공 후 서버 DB 저장 실패 시 PG 승인을 즉시 취소
+   */
+  private async executeNetCancel(
+    tid: string,
+    price: number,
+    paymentId: string,
+  ): Promise<void> {
+    try {
+      const refundResult = await this.inicisService.requestRefund({
+        tid,
+        msg: '서버 장애로 인한 망취소',
+        price,
+      });
+
+      if (refundResult.resultCode === '00') {
+        this.logger.log(`망취소 성공 - paymentId: ${paymentId}, tid: ${tid}`);
+        // DB가 접근 가능하면 상태 업데이트 시도 (최선 노력)
+        try {
+          const payment = await this.paymentsRepository.findById(paymentId);
+          if (payment) {
+            payment.status = PaymentStatus.NET_CANCELLED;
+            payment.pgTid = tid;
+            payment.pgResultCode = 'NET_CANCEL';
+            payment.pgResultMessage = '망취소 처리됨';
+            await this.paymentsRepository.save(payment);
+          }
+        } catch {
+          this.logger.warn(`망취소 후 DB 상태 업데이트 실패 - paymentId: ${paymentId}`);
+        }
+      } else {
+        this.logger.error(
+          `망취소 실패 - paymentId: ${paymentId}, tid: ${tid}, ` +
+          `code: ${refundResult.resultCode}, msg: ${refundResult.resultMsg}`,
+        );
+      }
+    } catch (cancelError) {
+      this.logger.error(
+        `망취소 API 호출 실패 - paymentId: ${paymentId}, tid: ${tid}. ` +
+        '수동 확인 필요!',
+        cancelError instanceof Error ? cancelError.stack : undefined,
+      );
+    }
   }
 
   /**
@@ -282,6 +341,57 @@ export class PaymentsService {
       throw new ForbiddenException('본인의 결제만 조회할 수 있습니다.');
     }
     return new PaymentResponseDto(payment);
+  }
+
+  /**
+   * 결제 상태 확인 — 프론트가 approve 응답을 못 받았을 때 결제 결과 재조회
+   */
+  async checkStatus(paymentId: string): Promise<PaymentResponseDto> {
+    const payment = await this.findPaymentOrFail(paymentId);
+    return new PaymentResponseDto(payment);
+  }
+
+  /**
+   * PENDING 결제 자동 정리 CRON — 30분마다 실행
+   * 30분 이상 PENDING인 결제를 EXPIRED 처리하고 주문을 CANCELLED로 변경
+   */
+  @Cron(CronExpression.EVERY_30_MINUTES)
+  async cleanupExpiredPayments(): Promise<void> {
+    const threshold = new Date(Date.now() - 30 * 60 * 1000); // 30분 전
+
+    const expiredPayments = await this.paymentsRepository.findExpiredPending(threshold);
+
+    if (expiredPayments.length === 0) {
+      return;
+    }
+
+    this.logger.log(`만료 PENDING 결제 정리 시작: ${expiredPayments.length}건`);
+
+    for (const payment of expiredPayments) {
+      try {
+        payment.status = PaymentStatus.EXPIRED;
+        payment.pgResultMessage = '결제 시간 초과로 자동 만료';
+        await this.paymentsRepository.save(payment);
+
+        // 해당 주문에 다른 유효한 결제가 없으면 주문도 취소
+        const orderPayments = await this.paymentsRepository.findByOrderId(payment.orderId);
+        const hasActivePayment = orderPayments.some(
+          (p) => p.id !== payment.id && (p.status === PaymentStatus.COMPLETED || p.status === PaymentStatus.PENDING),
+        );
+        if (!hasActivePayment) {
+          await this.paymentsRepository.updateOrderStatus(payment.orderId, OrderStatus.CANCELLED);
+        }
+
+        this.logger.log(`결제 만료 처리 - paymentId: ${payment.id}, orderId: ${payment.orderId}`);
+      } catch (error) {
+        this.logger.error(
+          `결제 만료 처리 실패 - paymentId: ${payment.id}`,
+          error instanceof Error ? error.stack : undefined,
+        );
+      }
+    }
+
+    this.logger.log(`만료 PENDING 결제 정리 완료: ${expiredPayments.length}건`);
   }
 
   private async findPaymentOrFail(paymentId: string): Promise<Payment> {

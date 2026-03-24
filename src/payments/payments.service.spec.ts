@@ -82,6 +82,8 @@ describe('PaymentsService', () => {
     findOrderByOrderNumber: jest.fn(),
     findOrderItemsByOrderId: jest.fn(),
     updateOrderStatus: jest.fn(),
+    approveWithTransaction: jest.fn(),
+    findExpiredPending: jest.fn(),
   };
 
   const mockInicisService = {
@@ -200,11 +202,10 @@ describe('PaymentsService', () => {
       price: 50000,
     };
 
-    it('승인 성공 시 Payment와 Order 상태를 업데이트한다', async () => {
+    it('승인 성공 시 트랜잭션으로 Payment와 Order 상태를 원자적 업데이트한다', async () => {
       const pendingPayment = { ...mockPayment };
       mockPaymentsRepository.findById.mockResolvedValue(pendingPayment);
-      mockPaymentsRepository.save.mockResolvedValue(pendingPayment);
-      mockPaymentsRepository.updateOrderStatus.mockResolvedValue(undefined);
+      mockPaymentsRepository.approveWithTransaction.mockResolvedValue(pendingPayment);
       mockInicisService.requestApproval.mockResolvedValue({
         resultCode: '0000',
         resultMsg: '성공',
@@ -221,12 +222,71 @@ describe('PaymentsService', () => {
       const result = await service.approve(approveDto);
 
       expect(mockInicisService.requestApproval).toHaveBeenCalled();
-      expect(mockPaymentsRepository.save).toHaveBeenCalled();
-      expect(mockPaymentsRepository.updateOrderStatus).toHaveBeenCalledWith(
-        'order-123',
+      expect(mockPaymentsRepository.approveWithTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({ status: PaymentStatus.COMPLETED }),
         OrderStatus.PAID,
       );
       expect(result.id).toBe('pay-123');
+    });
+
+    it('DB 저장 실패 시 망취소를 실행하고 예외를 던진다', async () => {
+      const pendingPayment = { ...mockPayment };
+      mockPaymentsRepository.findById.mockResolvedValue(pendingPayment);
+      mockInicisService.requestApproval.mockResolvedValue({
+        resultCode: '0000',
+        resultMsg: '성공',
+        tid: 'StdpayISP_test123',
+        payMethod: 'Card',
+        applDate: '20250115',
+        applTime: '143045',
+        MOID: 'MJ20250115143045123456',
+        TotPrice: '50000',
+      });
+      mockPaymentsRepository.approveWithTransaction.mockRejectedValue(
+        new Error('DB connection lost'),
+      );
+      mockInicisService.requestRefund.mockResolvedValue({
+        resultCode: '00',
+        resultMsg: '망취소 성공',
+      });
+      // 망취소 후 DB 상태 업데이트 시도
+      mockPaymentsRepository.save.mockResolvedValue(pendingPayment);
+
+      await expect(service.approve(approveDto)).rejects.toThrow(
+        PaymentApprovalFailedException,
+      );
+
+      // 망취소 API가 호출되었는지 확인
+      expect(mockInicisService.requestRefund).toHaveBeenCalledWith({
+        tid: 'StdpayISP_test123',
+        msg: '서버 장애로 인한 망취소',
+        price: 50000,
+      });
+    });
+
+    it('DB 저장 실패 + 망취소도 실패하면 로그만 남기고 예외를 던진다', async () => {
+      const pendingPayment = { ...mockPayment };
+      mockPaymentsRepository.findById.mockResolvedValue(pendingPayment);
+      mockInicisService.requestApproval.mockResolvedValue({
+        resultCode: '0000',
+        resultMsg: '성공',
+        tid: 'StdpayISP_test123',
+        payMethod: 'Card',
+        applDate: '20250115',
+        applTime: '143045',
+        MOID: 'MJ20250115143045123456',
+        TotPrice: '50000',
+      });
+      mockPaymentsRepository.approveWithTransaction.mockRejectedValue(
+        new Error('DB connection lost'),
+      );
+      mockInicisService.requestRefund.mockRejectedValue(new Error('PG 서버 장애'));
+
+      await expect(service.approve(approveDto)).rejects.toThrow(
+        PaymentApprovalFailedException,
+      );
+
+      expect(mockInicisService.requestRefund).toHaveBeenCalled();
     });
 
     it('이미 완료된 결제는 PaymentAlreadyCompletedException을 던진다', async () => {
@@ -462,6 +522,112 @@ describe('PaymentsService', () => {
       await expect(
         service.findByOrderIdWithAuth('nonexistent', 'user-123', 'customer'),
       ).rejects.toThrow(OrderNotFoundException);
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────
+  // checkStatus
+  // ─────────────────────────────────────────────────────────────
+  describe('checkStatus', () => {
+    it('결제 상태를 반환한다', async () => {
+      const pendingPayment = { ...mockPayment, status: PaymentStatus.PENDING };
+      mockPaymentsRepository.findById.mockResolvedValue(pendingPayment);
+
+      const result = await service.checkStatus('pay-123');
+
+      expect(result.id).toBe('pay-123');
+      expect(result.status).toBe(PaymentStatus.PENDING);
+    });
+
+    it('존재하지 않는 결제는 PaymentNotFoundException을 던진다', async () => {
+      mockPaymentsRepository.findById.mockResolvedValue(null);
+
+      await expect(service.checkStatus('nonexistent')).rejects.toThrow(
+        PaymentNotFoundException,
+      );
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────
+  // cleanupExpiredPayments (CRON)
+  // ─────────────────────────────────────────────────────────────
+  describe('cleanupExpiredPayments', () => {
+    it('30분 이상 PENDING인 결제를 EXPIRED로 처리한다', async () => {
+      const expiredPayment = {
+        ...mockPayment,
+        id: 'expired-pay-1',
+        createdAt: new Date(Date.now() - 60 * 60 * 1000), // 1시간 전
+      };
+      mockPaymentsRepository.findExpiredPending.mockResolvedValue([expiredPayment]);
+      mockPaymentsRepository.save.mockResolvedValue(expiredPayment);
+      mockPaymentsRepository.findByOrderId.mockResolvedValue([expiredPayment]);
+      mockPaymentsRepository.updateOrderStatus.mockResolvedValue(undefined);
+
+      await service.cleanupExpiredPayments();
+
+      expect(mockPaymentsRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: PaymentStatus.EXPIRED,
+        }),
+      );
+      expect(mockPaymentsRepository.updateOrderStatus).toHaveBeenCalledWith(
+        'order-123',
+        OrderStatus.CANCELLED,
+      );
+    });
+
+    it('만료된 결제가 없으면 아무 작업도 하지 않는다', async () => {
+      mockPaymentsRepository.findExpiredPending.mockResolvedValue([]);
+
+      await service.cleanupExpiredPayments();
+
+      expect(mockPaymentsRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('다른 유효 결제가 있으면 주문을 취소하지 않는다', async () => {
+      const expiredPayment = {
+        ...mockPayment,
+        id: 'expired-pay-1',
+        createdAt: new Date(Date.now() - 60 * 60 * 1000),
+      };
+      const activePayment = {
+        ...mockPayment,
+        id: 'active-pay-2',
+        status: PaymentStatus.COMPLETED,
+      };
+      mockPaymentsRepository.findExpiredPending.mockResolvedValue([expiredPayment]);
+      mockPaymentsRepository.save.mockResolvedValue(expiredPayment);
+      mockPaymentsRepository.findByOrderId.mockResolvedValue([expiredPayment, activePayment]);
+
+      await service.cleanupExpiredPayments();
+
+      expect(mockPaymentsRepository.save).toHaveBeenCalled();
+      expect(mockPaymentsRepository.updateOrderStatus).not.toHaveBeenCalled();
+    });
+
+    it('개별 결제 처리 실패 시 나머지는 계속 진행한다', async () => {
+      const expired1 = {
+        ...mockPayment,
+        id: 'expired-1',
+        createdAt: new Date(Date.now() - 60 * 60 * 1000),
+      };
+      const expired2 = {
+        ...mockPayment,
+        id: 'expired-2',
+        orderId: 'order-456',
+        createdAt: new Date(Date.now() - 60 * 60 * 1000),
+      };
+      mockPaymentsRepository.findExpiredPending.mockResolvedValue([expired1, expired2]);
+      mockPaymentsRepository.save
+        .mockRejectedValueOnce(new Error('DB error'))
+        .mockResolvedValueOnce(expired2);
+      mockPaymentsRepository.findByOrderId.mockResolvedValue([expired2]);
+      mockPaymentsRepository.updateOrderStatus.mockResolvedValue(undefined);
+
+      await service.cleanupExpiredPayments();
+
+      // 두 번째 결제는 정상 처리됨
+      expect(mockPaymentsRepository.save).toHaveBeenCalledTimes(2);
     });
   });
 

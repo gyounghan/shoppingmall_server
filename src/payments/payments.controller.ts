@@ -78,6 +78,17 @@ export class PaymentsController {
     return { status: 'OK' };
   }
 
+  /**
+   * 결제 상태 확인 — 프론트가 approve 응답을 못 받았을 때 결제 결과 재조회
+   */
+  @Get(':id/status')
+  @Throttle({ default: { ttl: 60000, limit: 30 } })
+  async checkStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<PaymentResponseDto> {
+    return this.paymentsService.checkStatus(id);
+  }
+
   @Post(':id/refund')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
