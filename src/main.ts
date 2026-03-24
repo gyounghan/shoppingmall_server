@@ -42,6 +42,8 @@ async function bootstrap() {
     app.enableCors({
         origin: allowedOrigins,
         credentials: true,
+        methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+        allowedHeaders: ['Content-Type', 'Authorization', 'X-Guest-Token'],
     });
 
     // 전역 예외 필터 (AllExceptions가 먼저, HttpException이 더 구체적으로 처리)

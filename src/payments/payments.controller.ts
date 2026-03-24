@@ -21,6 +21,7 @@ import { ApprovePaymentDto } from './dto/approve-payment.dto';
 import { RefundPaymentDto } from './dto/refund-payment.dto';
 import { WebhookPaymentDto } from './dto/webhook-payment.dto';
 import { PaymentResponseDto } from './dto/payment-response.dto';
+import { PaymentStatusResponseDto } from './dto/payment-status-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -85,7 +86,7 @@ export class PaymentsController {
   @Throttle({ default: { ttl: 60000, limit: 30 } })
   async checkStatus(
     @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<PaymentResponseDto> {
+  ): Promise<PaymentStatusResponseDto> {
     return this.paymentsService.checkStatus(id);
   }
 

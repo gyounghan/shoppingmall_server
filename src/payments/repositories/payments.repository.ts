@@ -4,6 +4,7 @@ import { DataSource, LessThan, Repository } from 'typeorm';
 import { Payment, PaymentStatus } from '../entities/payment.entity';
 import { Order, OrderStatus } from '../../orders/entities/order.entity';
 import { OrderItem } from '../../orders/entities/order-item.entity';
+import { generateMerchantUid } from '../services/inicis-crypto.util';
 
 @Injectable()
 export class PaymentsRepository {
@@ -77,6 +78,48 @@ export class PaymentsRepository {
       const saved = await manager.save(Payment, payment);
       await manager.update(Order, { id: payment.orderId }, { status: orderStatus });
       return saved;
+    });
+  }
+
+  /**
+   * 결제 준비 — SELECT FOR UPDATE 비관적 락으로 동시성 제어
+   */
+  async prepareWithLock(
+    orderId: string,
+    paymentMethod: string,
+    validateOrder: (order: Order) => void,
+    validatePayment: (payment: Payment | null) => void,
+  ): Promise<Payment> {
+    return this.dataSource.transaction(async (manager) => {
+      // SELECT FOR UPDATE — 동일 주문 동시 접근 차단
+      const order = await manager.findOne(Order, {
+        where: { id: orderId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!order) {
+        throw new Error(`ORDER_NOT_FOUND:${orderId}`);
+      }
+
+      validateOrder(order);
+
+      const existingPayment = await manager.findOne(Payment, {
+        where: { orderId, status: PaymentStatus.COMPLETED },
+      });
+      validatePayment(existingPayment);
+
+      const merchantUid = generateMerchantUid();
+      const payment = manager.create(Payment, {
+        orderId,
+        merchantUid,
+        paymentMethod,
+        amount: Number(order.totalAmount),
+        status: PaymentStatus.PENDING,
+        pgProvider: 'inicis',
+        buyerName: order.guestName ?? undefined,
+        buyerEmail: order.guestEmail ?? undefined,
+      } as Partial<Payment>);
+
+      return manager.save(Payment, payment);
     });
   }
 

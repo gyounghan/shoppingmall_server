@@ -9,6 +9,15 @@ import { ProductRecommendation } from '../entities/product-recommendation.entity
 import { Category } from '../../categories/entities/category.entity';
 import { QueryProductDto, SortField, SortOrder } from '../dto/query-product.dto';
 
+/** SQL Injection 방지를 위한 명시적 컬럼명 매핑 */
+const SORT_FIELD_MAP: Record<SortField, string> = {
+  [SortField.CREATED_AT]: 'product.createdAt',
+  [SortField.PRICE]: 'product.price',
+  [SortField.RATING]: 'product.rating',
+  [SortField.SALES_COUNT]: 'product.salesCount',
+  [SortField.VIEW_COUNT]: 'product.viewCount',
+};
+
 export interface ProductRelatedData {
   images: ProductImage[];
   options: ProductOption[];
@@ -88,7 +97,7 @@ export class ProductsRepository {
       qb.andWhere('product.rating >= :minRating', { minRating });
     }
 
-    qb.orderBy(`product.${sortBy}`, sortOrder);
+    qb.orderBy(SORT_FIELD_MAP[sortBy] ?? 'product.createdAt', sortOrder);
     qb.skip((page - 1) * take).take(take);
 
     return qb.getManyAndCount();
@@ -137,7 +146,7 @@ export class ProductsRepository {
       qb.andWhere('product.rating >= :minRating', { minRating });
     }
 
-    qb.orderBy(`product.${sortBy}`, sortOrder);
+    qb.orderBy(SORT_FIELD_MAP[sortBy] ?? 'product.createdAt', sortOrder);
     qb.skip((page - 1) * take).take(take);
 
     return qb.getManyAndCount();

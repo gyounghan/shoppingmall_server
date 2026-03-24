@@ -1,6 +1,7 @@
 import {
   ArrayMinSize,
   IsArray,
+  IsEmail,
   IsInt,
   IsOptional,
   IsString,
@@ -72,7 +73,7 @@ export class CreateGuestOrderDto extends CreateOrderDto {
   @MaxLength(100)
   guestName: string;
 
-  @IsString()
+  @IsEmail({}, { message: '올바른 이메일 형식이 아닙니다.' })
   @MaxLength(255)
   guestEmail: string;
 

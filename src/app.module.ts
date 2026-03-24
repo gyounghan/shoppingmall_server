@@ -98,7 +98,7 @@ import { HttpLoggingMiddleware } from './common/middleware/http-logging.middlewa
           OrderItem,
           Payment,
         ],
-        synchronize: configService.get<string>(envVariableKeys.nodeEnv) !== 'production',
+        synchronize: configService.get<string>(envVariableKeys.nodeEnv) === 'development',
         logging: configService.get<string>(envVariableKeys.nodeEnv) !== 'production',
         extra: {
           connectionLimit: 10,

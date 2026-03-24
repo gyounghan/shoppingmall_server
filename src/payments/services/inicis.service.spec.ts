@@ -86,7 +86,7 @@ describe('InicisService', () => {
 
       const result = await service.requestApproval({
         authToken: 'test-auth-token',
-        authUrl: 'https://stdpay.inicis.com/api/payAuth',
+
         timestamp: '20250115143045',
         mid: 'INIpayTest',
         orderNumber: 'MJ20250115143045123456',
@@ -104,7 +104,7 @@ describe('InicisService', () => {
       await expect(
         service.requestApproval({
           authToken: 'test-auth-token',
-          authUrl: '',
+
           timestamp: '20250115143045',
           mid: 'INIpayTest',
           orderNumber: 'MJ20250115143045123456',

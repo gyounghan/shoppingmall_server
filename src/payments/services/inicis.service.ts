@@ -6,7 +6,6 @@ import { sha256, aesEncrypt, generateTimestamp } from './inicis-crypto.util';
 
 export interface InicisApprovalParams {
   authToken: string;
-  authUrl: string;
   timestamp: string;
   mid: string;
   orderNumber: string;
@@ -83,7 +82,7 @@ export class InicisService {
    * 서버-to-서버 승인 요청
    */
   async requestApproval(params: InicisApprovalParams): Promise<InicisApprovalResult> {
-    const { authToken, authUrl, timestamp, mid, orderNumber, price } = params;
+    const { authToken, timestamp, mid, orderNumber, price } = params;
 
     const signature = sha256(
       `authToken=${authToken}&timestamp=${timestamp}&charset=UTF-8&format=JSON&mid=${mid}&price=${price}`,
@@ -102,7 +101,7 @@ export class InicisService {
 
     this.logger.log(`승인 요청 - oid: ${orderNumber}, price: ${price}`);
 
-    const response = await axios.post(authUrl || InicisService.APPROVAL_URL, formData.toString(), {
+    const response = await axios.post(InicisService.APPROVAL_URL, formData.toString(), {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       timeout: 30000,
     });

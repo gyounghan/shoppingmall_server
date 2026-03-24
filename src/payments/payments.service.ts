@@ -9,9 +9,10 @@ import { ApprovePaymentDto } from './dto/approve-payment.dto';
 import { RefundPaymentDto } from './dto/refund-payment.dto';
 import { WebhookPaymentDto } from './dto/webhook-payment.dto';
 import { PaymentResponseDto } from './dto/payment-response.dto';
+import { PaymentStatusResponseDto } from './dto/payment-status-response.dto';
 import { PaymentsRepository } from './repositories/payments.repository';
 import { InicisService } from './services/inicis.service';
-import { generateMerchantUid, generateTimestamp } from './services/inicis-crypto.util';
+import { generateTimestamp } from './services/inicis-crypto.util';
 import {
   OrderNotFoundException,
   OrderAlreadyPaidException,
@@ -40,36 +41,44 @@ export class PaymentsService {
   ): Promise<PreparePaymentResponseDto> {
     const { orderId, paymentMethod } = dto;
 
+    // 비관적 락으로 동시성 제어 — 동일 주문 중복 결제 방지
+    let saved: Payment;
+    try {
+      saved = await this.paymentsRepository.prepareWithLock(
+        orderId,
+        paymentMethod,
+        (order) => {
+          if (order.status !== OrderStatus.PENDING) {
+            throw new OrderAlreadyPaidException(orderId);
+          }
+        },
+        (existingPayment) => {
+          if (existingPayment) {
+            throw new PaymentAlreadyCompletedException(existingPayment.id);
+          }
+        },
+      );
+    } catch (error) {
+      // prepareWithLock 내부에서 던진 비즈니스 예외는 그대로 전파
+      if (
+        error instanceof OrderAlreadyPaidException ||
+        error instanceof PaymentAlreadyCompletedException
+      ) {
+        throw error;
+      }
+      // ORDER_NOT_FOUND 에러를 적절한 예외로 변환
+      if (error instanceof Error && error.message.startsWith('ORDER_NOT_FOUND:')) {
+        throw new OrderNotFoundException(orderId);
+      }
+      throw error;
+    }
+
     const order = await this.paymentsRepository.findOrder(orderId);
     if (!order) {
       throw new OrderNotFoundException(orderId);
     }
-
-    if (order.status !== OrderStatus.PENDING) {
-      throw new OrderAlreadyPaidException(orderId);
-    }
-
-    const existingPayment = await this.paymentsRepository.findCompletedByOrderId(orderId);
-    if (existingPayment) {
-      throw new PaymentAlreadyCompletedException(existingPayment.id);
-    }
-
-    const merchantUid = generateMerchantUid();
-    const timestamp = generateTimestamp();
     const price = Number(order.totalAmount);
-
-    const payment = this.paymentsRepository.create({
-      orderId,
-      merchantUid,
-      paymentMethod,
-      amount: price,
-      status: PaymentStatus.PENDING,
-      pgProvider: 'inicis',
-      buyerName: order.guestName ?? undefined,
-      buyerEmail: order.guestEmail ?? undefined,
-    });
-
-    const saved = await this.paymentsRepository.save(payment);
+    const ts = generateTimestamp();
 
     // 상품명 생성
     const orderItems = await this.paymentsRepository.findOrderItemsByOrderId(orderId);
@@ -81,17 +90,17 @@ export class PaymentsService {
         : '주문상품';
 
     const mid = this.inicisService.getMid();
-    const signature = this.inicisService.generateSignature(order.orderNumber, price, timestamp);
+    const signature = this.inicisService.generateSignature(order.orderNumber, price, ts);
     const mKey = this.inicisService.generateMKey();
 
-    this.logger.log(`결제 준비 완료 - paymentId: ${saved.id}, merchantUid: ${merchantUid}`);
+    this.logger.log(`결제 준비 완료 - paymentId: ${saved.id}, merchantUid: ${saved.merchantUid}`);
 
     return new PreparePaymentResponseDto({
       paymentId: saved.id,
       mid,
       orderNumber: order.orderNumber,
       price,
-      timestamp,
+      timestamp: ts,
       signature,
       mKey,
       goodName,
@@ -104,7 +113,7 @@ export class PaymentsService {
    * 결제 승인 — KG이니시스 승인 API 호출 + Payment/Order 트랜잭션 업데이트 + 망취소
    */
   async approve(dto: ApprovePaymentDto): Promise<PaymentResponseDto> {
-    const { paymentId, authToken, authUrl, timestamp, mid, orderNumber, price } = dto;
+    const { paymentId, authToken, timestamp, mid, orderNumber, price } = dto;
 
     const payment = await this.findPaymentOrFail(paymentId);
 
@@ -119,9 +128,9 @@ export class PaymentsService {
     }
 
     // PG사 승인 요청은 서버 DB 금액만 사용 (클라이언트 입력값 신뢰하지 않음)
+    // authUrl은 SSRF 방지를 위해 서버에서 고정 URL 사용
     const result = await this.inicisService.requestApproval({
       authToken,
-      authUrl: authUrl ?? '',
       timestamp,
       mid,
       orderNumber,
@@ -227,6 +236,11 @@ export class PaymentsService {
       throw new PaymentAlreadyCompletedException(paymentId);
     }
 
+    // 환불 금액이 결제 금액을 초과하는지 검증
+    if (dto.refundAmount !== undefined && dto.refundAmount > Number(payment.amount)) {
+      throw new PaymentAmountMismatchException(Number(payment.amount), dto.refundAmount);
+    }
+
     if (!payment.pgTid) {
       // pgTid 없으면 PG사 환불 불필요 (테스트/레거시 데이터)
       payment.status = PaymentStatus.REFUNDED;
@@ -268,7 +282,7 @@ export class PaymentsService {
       return;
     }
 
-    // 서명 검증
+    // 서명 검증 — 프로덕션에서는 서명 불일치 시 즉시 차단
     const isValid = this.inicisService.verifyWebhookSignature(
       this.inicisService.getMid(),
       no_tid,
@@ -277,8 +291,9 @@ export class PaymentsService {
     );
     if (!isValid) {
       this.logger.warn(`웹훅 서명 불일치 - oid: ${no_oid}, tid: ${no_tid}`);
-      // 서명 불일치여도 일단 처리 진행 (테스트 환경에서는 서명이 비어있을 수 있음)
-      // 프로덕션에서는 return 활성화 권장
+      if (process.env.NODE_ENV === 'production') {
+        return;
+      }
     }
 
     const order = await this.paymentsRepository.findOrderByOrderNumber(no_oid);
@@ -346,9 +361,9 @@ export class PaymentsService {
   /**
    * 결제 상태 확인 — 프론트가 approve 응답을 못 받았을 때 결제 결과 재조회
    */
-  async checkStatus(paymentId: string): Promise<PaymentResponseDto> {
+  async checkStatus(paymentId: string): Promise<PaymentStatusResponseDto> {
     const payment = await this.findPaymentOrFail(paymentId);
-    return new PaymentResponseDto(payment);
+    return new PaymentStatusResponseDto(payment);
   }
 
   /**

@@ -83,6 +83,7 @@ describe('PaymentsService', () => {
     findOrderItemsByOrderId: jest.fn(),
     updateOrderStatus: jest.fn(),
     approveWithTransaction: jest.fn(),
+    prepareWithLock: jest.fn(),
     findExpiredPending: jest.fn(),
   };
 
@@ -117,10 +118,8 @@ describe('PaymentsService', () => {
   // ─────────────────────────────────────────────────────────────
   describe('prepare', () => {
     it('결제 준비 데이터를 생성하고 반환한다', async () => {
+      mockPaymentsRepository.prepareWithLock.mockResolvedValue(mockPayment);
       mockPaymentsRepository.findOrder.mockResolvedValue(mockOrder);
-      mockPaymentsRepository.findCompletedByOrderId.mockResolvedValue(null);
-      mockPaymentsRepository.create.mockReturnValue(mockPayment);
-      mockPaymentsRepository.save.mockResolvedValue(mockPayment);
       mockPaymentsRepository.findOrderItemsByOrderId.mockResolvedValue([mockOrderItem]);
 
       const result = await service.prepare({
@@ -138,7 +137,9 @@ describe('PaymentsService', () => {
     });
 
     it('주문이 없으면 OrderNotFoundException을 던진다', async () => {
-      mockPaymentsRepository.findOrder.mockResolvedValue(null);
+      mockPaymentsRepository.prepareWithLock.mockRejectedValue(
+        new Error('ORDER_NOT_FOUND:nonexistent'),
+      );
 
       await expect(
         service.prepare({ orderId: 'nonexistent', paymentMethod: PaymentMethod.CARD }),
@@ -146,10 +147,11 @@ describe('PaymentsService', () => {
     });
 
     it('이미 결제 완료된 주문이면 OrderAlreadyPaidException을 던진다', async () => {
-      mockPaymentsRepository.findOrder.mockResolvedValue({
-        ...mockOrder,
-        status: OrderStatus.PAID,
-      });
+      mockPaymentsRepository.prepareWithLock.mockImplementation(
+        async (_orderId, _method, validateOrder) => {
+          validateOrder({ ...mockOrder, status: OrderStatus.PAID });
+        },
+      );
 
       await expect(
         service.prepare({ orderId: 'order-123', paymentMethod: PaymentMethod.CARD }),
@@ -157,12 +159,12 @@ describe('PaymentsService', () => {
     });
 
     it('이미 완료된 결제가 존재하면 PaymentAlreadyCompletedException을 던진다', async () => {
-      mockPaymentsRepository.findOrder.mockResolvedValue(mockOrder);
-      mockPaymentsRepository.findCompletedByOrderId.mockResolvedValue({
-        ...mockPayment,
-        id: 'existing-pay',
-        status: PaymentStatus.COMPLETED,
-      });
+      mockPaymentsRepository.prepareWithLock.mockImplementation(
+        async (_orderId, _method, _validateOrder, validatePayment) => {
+          _validateOrder(mockOrder);
+          validatePayment({ ...mockPayment, id: 'existing-pay', status: PaymentStatus.COMPLETED });
+        },
+      );
 
       await expect(
         service.prepare({ orderId: 'order-123', paymentMethod: PaymentMethod.CARD }),
@@ -170,10 +172,8 @@ describe('PaymentsService', () => {
     });
 
     it('여러 상품 주문 시 "상품명 외 N건"으로 표시한다', async () => {
+      mockPaymentsRepository.prepareWithLock.mockResolvedValue(mockPayment);
       mockPaymentsRepository.findOrder.mockResolvedValue(mockOrder);
-      mockPaymentsRepository.findCompletedByOrderId.mockResolvedValue(null);
-      mockPaymentsRepository.create.mockReturnValue(mockPayment);
-      mockPaymentsRepository.save.mockResolvedValue(mockPayment);
       mockPaymentsRepository.findOrderItemsByOrderId.mockResolvedValue([
         mockOrderItem,
         { ...mockOrderItem, id: 'item-456', product: { name: '두번째 상품' } },
@@ -195,7 +195,7 @@ describe('PaymentsService', () => {
     const approveDto = {
       paymentId: 'pay-123',
       authToken: 'test-auth-token',
-      authUrl: 'https://stdpay.inicis.com/api/payAuth',
+
       timestamp: '20250115143045',
       mid: 'INIpayTest',
       orderNumber: 'MJ20250115143045123456',
@@ -392,6 +392,19 @@ describe('PaymentsService', () => {
       ).rejects.toThrow(PaymentAlreadyCompletedException);
     });
 
+    it('환불 금액이 결제 금액을 초과하면 PaymentAmountMismatchException을 던진다', async () => {
+      const completedPayment = {
+        ...mockPayment,
+        status: PaymentStatus.COMPLETED,
+        pgTid: 'StdpayISP_test123',
+      };
+      mockPaymentsRepository.findById.mockResolvedValue(completedPayment);
+
+      await expect(
+        service.refund('pay-123', { reason: '환불', refundAmount: 99999 }),
+      ).rejects.toThrow(PaymentAmountMismatchException);
+    });
+
     it('환불 API 실패 시 PaymentRefundFailedException을 던진다', async () => {
       const completedPayment = {
         ...mockPayment,
@@ -529,7 +542,7 @@ describe('PaymentsService', () => {
   // checkStatus
   // ─────────────────────────────────────────────────────────────
   describe('checkStatus', () => {
-    it('결제 상태를 반환한다', async () => {
+    it('결제 상태만 간소화하여 반환한다 (민감 정보 미포함)', async () => {
       const pendingPayment = { ...mockPayment, status: PaymentStatus.PENDING };
       mockPaymentsRepository.findById.mockResolvedValue(pendingPayment);
 
@@ -537,6 +550,10 @@ describe('PaymentsService', () => {
 
       expect(result.id).toBe('pay-123');
       expect(result.status).toBe(PaymentStatus.PENDING);
+      // 민감 정보가 포함되지 않는지 확인
+      expect(result).not.toHaveProperty('buyerEmail');
+      expect(result).not.toHaveProperty('cardNumber');
+      expect(result).not.toHaveProperty('buyerName');
     });
 
     it('존재하지 않는 결제는 PaymentNotFoundException을 던진다', async () => {

@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsNotEmpty, IsNumber, IsString, Min } from 'class-validator';
 
 export class ApprovePaymentDto {
   @IsNotEmpty({ message: '결제 ID는 필수입니다.' })
@@ -8,10 +8,6 @@ export class ApprovePaymentDto {
   @IsNotEmpty({ message: '인증 토큰은 필수입니다.' })
   @IsString()
   authToken: string;
-
-  @IsOptional()
-  @IsString()
-  authUrl?: string;
 
   @IsNotEmpty({ message: '타임스탬프는 필수입니다.' })
   @IsString()

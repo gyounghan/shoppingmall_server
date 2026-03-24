@@ -6,5 +6,6 @@ export class CreateConsultingRequestDto {
   title: string;
 
   @IsString()
+  @MaxLength(5000)
   content: string;
 }

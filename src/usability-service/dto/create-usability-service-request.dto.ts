@@ -6,5 +6,6 @@ export class CreateUsabilityServiceRequestDto {
   title: string;
 
   @IsString()
+  @MaxLength(5000)
   content: string;
 }

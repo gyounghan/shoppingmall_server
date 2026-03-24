@@ -37,19 +37,19 @@ export function generateTimestamp(date: Date = new Date()): string {
 }
 
 /**
- * 가맹점 주문번호 생성 (MJ + yyyyMMddHHmmss + 6자리 랜덤)
+ * 가맹점 주문번호 생성 (MJ + yyyyMMddHHmmss + 6자리 암호학적 랜덤)
  */
 export function generateMerchantUid(date: Date = new Date()): string {
   const timestamp = generateTimestamp(date);
-  const random = Math.random().toString(36).substring(2, 8).toUpperCase();
+  const random = crypto.randomBytes(4).toString('hex').substring(0, 6).toUpperCase();
   return `MJ${timestamp}${random}`;
 }
 
 /**
- * 주문번호 생성 (MJ + yyyyMMddHHmmss + 6자리 랜덤 숫자)
+ * 주문번호 생성 (MJ + yyyyMMddHHmmss + 6자리 암호학적 랜덤 숫자)
  */
 export function generateOrderNumber(date: Date = new Date()): string {
   const timestamp = generateTimestamp(date);
-  const random = String(Math.floor(Math.random() * 1000000)).padStart(6, '0');
+  const random = String(crypto.randomInt(1000000)).padStart(6, '0');
   return `MJ${timestamp}${random}`;
 }
