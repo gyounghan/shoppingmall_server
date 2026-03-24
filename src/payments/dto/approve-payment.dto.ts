@@ -5,7 +5,11 @@ export class ApprovePaymentDto {
   @IsString()
   paymentId: string;
 
-  @IsNotEmpty({ message: '인증 토큰은 필수입니다.' })
+  @IsNotEmpty({ message: '승인 토큰은 필수입니다.' })
+  @IsString()
+  approveToken: string;
+
+  @IsNotEmpty({ message: 'PG 인증 토큰은 필수입니다.' })
   @IsString()
   authToken: string;
 

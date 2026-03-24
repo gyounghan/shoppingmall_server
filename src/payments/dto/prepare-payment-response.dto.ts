@@ -1,5 +1,6 @@
 export class PreparePaymentResponseDto {
   paymentId: string;
+  approveToken: string;
   mid: string;
   orderNumber: string;
   price: number;
@@ -12,6 +13,7 @@ export class PreparePaymentResponseDto {
 
   constructor(params: {
     paymentId: string;
+    approveToken: string;
     mid: string;
     orderNumber: string;
     price: number;
@@ -23,6 +25,7 @@ export class PreparePaymentResponseDto {
     buyerEmail: string;
   }) {
     this.paymentId = params.paymentId;
+    this.approveToken = params.approveToken;
     this.mid = params.mid;
     this.orderNumber = params.orderNumber;
     this.price = params.price;

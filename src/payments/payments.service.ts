@@ -51,6 +51,11 @@ export class PaymentsService {
           if (order.status !== OrderStatus.PENDING) {
             throw new OrderAlreadyPaidException(orderId);
           }
+          // 주문 소유권 검증 (IDOR 방지)
+          // 회원 주문은 본인만, 비회원 주문(userId=null)은 누구나 가능
+          if (userId && order.userId && order.userId !== userId) {
+            throw new ForbiddenException('본인의 주문만 결제할 수 있습니다.');
+          }
         },
         (existingPayment) => {
           if (existingPayment) {
@@ -62,7 +67,8 @@ export class PaymentsService {
       // prepareWithLock 내부에서 던진 비즈니스 예외는 그대로 전파
       if (
         error instanceof OrderAlreadyPaidException ||
-        error instanceof PaymentAlreadyCompletedException
+        error instanceof PaymentAlreadyCompletedException ||
+        error instanceof ForbiddenException
       ) {
         throw error;
       }
@@ -97,6 +103,7 @@ export class PaymentsService {
 
     return new PreparePaymentResponseDto({
       paymentId: saved.id,
+      approveToken: saved.approveToken!,
       mid,
       orderNumber: order.orderNumber,
       price,
@@ -113,12 +120,18 @@ export class PaymentsService {
    * 결제 승인 — KG이니시스 승인 API 호출 + Payment/Order 트랜잭션 업데이트 + 망취소
    */
   async approve(dto: ApprovePaymentDto): Promise<PaymentResponseDto> {
-    const { paymentId, authToken, timestamp, mid, orderNumber, price } = dto;
+    const { paymentId, approveToken, authToken, timestamp, mid, orderNumber, price } = dto;
 
     const payment = await this.findPaymentOrFail(paymentId);
 
     if (payment.status !== PaymentStatus.PENDING) {
       throw new PaymentAlreadyCompletedException(paymentId);
+    }
+
+    // 1회성 승인 토큰 검증 — prepare 단계에서 발급된 토큰만 허용
+    if (!payment.approveToken || payment.approveToken !== approveToken) {
+      this.logger.warn(`승인 토큰 불일치 - paymentId: ${paymentId}`);
+      throw new ForbiddenException('유효하지 않은 승인 토큰입니다.');
     }
 
     // 클라이언트 금액과 서버 DB 금액 일치 확인 (위변조 방지)
@@ -146,7 +159,30 @@ export class PaymentsService {
       throw new PaymentApprovalFailedException(result.resultCode, result.resultMsg);
     }
 
-    // 승인 성공 — Payment 데이터 세팅
+    // PG 응답 무결성 검증 — 주문번호/금액 일치 확인
+    if (result.MOID && result.MOID !== orderNumber) {
+      this.logger.error(
+        `PG 응답 주문번호 불일치 - expected: ${orderNumber}, received: ${result.MOID}`,
+      );
+      await this.executeNetCancel(result.tid, serverPrice, paymentId);
+      throw new PaymentApprovalFailedException(
+        'MOID_MISMATCH',
+        'PG 응답 주문번호가 일치하지 않아 망취소 처리되었습니다.',
+      );
+    }
+    if (result.TotPrice && Number(result.TotPrice) !== serverPrice) {
+      this.logger.error(
+        `PG 응답 금액 불일치 - expected: ${serverPrice}, received: ${result.TotPrice}`,
+      );
+      await this.executeNetCancel(result.tid, serverPrice, paymentId);
+      throw new PaymentApprovalFailedException(
+        'PRICE_MISMATCH',
+        'PG 응답 금액이 일치하지 않아 망취소 처리되었습니다.',
+      );
+    }
+
+    // 승인 성공 — Payment 데이터 세팅 + 승인 토큰 무효화
+    payment.approveToken = null;
     payment.status = PaymentStatus.COMPLETED;
     payment.pgTid = result.tid;
     payment.pgResultCode = result.resultCode;
@@ -291,7 +327,8 @@ export class PaymentsService {
     );
     if (!isValid) {
       this.logger.warn(`웹훅 서명 불일치 - oid: ${no_oid}, tid: ${no_tid}`);
-      if (process.env.NODE_ENV === 'production') {
+      // development에서만 서명 검증 우회 허용 (테스트 편의)
+      if (process.env.NODE_ENV !== 'development') {
         return;
       }
     }

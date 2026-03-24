@@ -4,6 +4,7 @@ import { DataSource, LessThan, Repository } from 'typeorm';
 import { Payment, PaymentStatus } from '../entities/payment.entity';
 import { Order, OrderStatus } from '../../orders/entities/order.entity';
 import { OrderItem } from '../../orders/entities/order-item.entity';
+import * as crypto from 'crypto';
 import { generateMerchantUid } from '../services/inicis-crypto.util';
 
 @Injectable()
@@ -108,6 +109,7 @@ export class PaymentsRepository {
       validatePayment(existingPayment);
 
       const merchantUid = generateMerchantUid();
+      const approveToken = crypto.randomBytes(32).toString('hex');
       const payment = manager.create(Payment, {
         orderId,
         merchantUid,
@@ -117,6 +119,7 @@ export class PaymentsRepository {
         pgProvider: 'inicis',
         buyerName: order.guestName ?? undefined,
         buyerEmail: order.guestEmail ?? undefined,
+        approveToken,
       } as Partial<Payment>);
 
       return manager.save(Payment, payment);

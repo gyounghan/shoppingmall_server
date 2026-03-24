@@ -55,6 +55,7 @@ describe('PaymentsService', () => {
     bankName: null,
     buyerName: null,
     buyerEmail: 'test@test.com',
+    approveToken: 'test-approve-token-abc123',
     meta: null,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -194,8 +195,8 @@ describe('PaymentsService', () => {
   describe('approve', () => {
     const approveDto = {
       paymentId: 'pay-123',
+      approveToken: 'test-approve-token-abc123',
       authToken: 'test-auth-token',
-
       timestamp: '20250115143045',
       mid: 'INIpayTest',
       orderNumber: 'MJ20250115143045123456',
@@ -325,6 +326,62 @@ describe('PaymentsService', () => {
       expect(mockPaymentsRepository.save).toHaveBeenCalled();
     });
 
+    it('승인 토큰이 불일치하면 ForbiddenException을 던진다', async () => {
+      mockPaymentsRepository.findById.mockResolvedValue({ ...mockPayment });
+
+      await expect(
+        service.approve({ ...approveDto, approveToken: 'wrong-token' }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('PG 응답 주문번호가 불일치하면 망취소 후 예외를 던진다', async () => {
+      mockPaymentsRepository.findById.mockResolvedValue({ ...mockPayment });
+      mockInicisService.requestApproval.mockResolvedValue({
+        resultCode: '0000',
+        resultMsg: '성공',
+        tid: 'StdpayISP_test123',
+        payMethod: 'Card',
+        applDate: '20250115',
+        applTime: '143045',
+        MOID: 'WRONG_ORDER_NUMBER',
+        TotPrice: '50000',
+      });
+      mockInicisService.requestRefund.mockResolvedValue({
+        resultCode: '00',
+        resultMsg: '망취소 성공',
+      });
+      mockPaymentsRepository.save.mockResolvedValue(mockPayment);
+
+      await expect(service.approve(approveDto)).rejects.toThrow(
+        PaymentApprovalFailedException,
+      );
+      expect(mockInicisService.requestRefund).toHaveBeenCalled();
+    });
+
+    it('PG 응답 금액이 불일치하면 망취소 후 예외를 던진다', async () => {
+      mockPaymentsRepository.findById.mockResolvedValue({ ...mockPayment });
+      mockInicisService.requestApproval.mockResolvedValue({
+        resultCode: '0000',
+        resultMsg: '성공',
+        tid: 'StdpayISP_test123',
+        payMethod: 'Card',
+        applDate: '20250115',
+        applTime: '143045',
+        MOID: 'MJ20250115143045123456',
+        TotPrice: '99999',
+      });
+      mockInicisService.requestRefund.mockResolvedValue({
+        resultCode: '00',
+        resultMsg: '망취소 성공',
+      });
+      mockPaymentsRepository.save.mockResolvedValue(mockPayment);
+
+      await expect(service.approve(approveDto)).rejects.toThrow(
+        PaymentApprovalFailedException,
+      );
+      expect(mockInicisService.requestRefund).toHaveBeenCalled();
+    });
+
     it('존재하지 않는 결제는 PaymentNotFoundException을 던진다', async () => {
       mockPaymentsRepository.findById.mockResolvedValue(null);
 
@@ -440,6 +497,7 @@ describe('PaymentsService', () => {
     };
 
     it('입금 완료(cl_status=21)일 때 결제 상태를 업데이트한다', async () => {
+      mockInicisService.verifyWebhookSignature.mockReturnValue(true);
       mockPaymentsRepository.findOrderByOrderNumber.mockResolvedValue(mockOrder);
       mockPaymentsRepository.findByOrderId.mockResolvedValue([mockPayment]);
       mockPaymentsRepository.save.mockResolvedValue(mockPayment);

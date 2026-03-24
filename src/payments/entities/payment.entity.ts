@@ -81,6 +81,10 @@ export class Payment {
   @Column({ type: 'varchar', length: 255, nullable: true })
   buyerEmail: string | null;
 
+  @Index({ unique: true })
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  approveToken: string | null;
+
   @Column({ type: 'json', nullable: true })
   meta: Record<string, unknown> | null;
 
