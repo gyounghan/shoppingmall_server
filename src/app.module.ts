@@ -64,6 +64,10 @@ import { HttpLoggingMiddleware } from './common/middleware/http-logging.middlewa
         JWT_SECRET: Joi.string().min(16).required(),
         JWT_ACCESS_EXPIRES: Joi.string().default('15m'),
         JWT_REFRESH_EXPIRES: Joi.string().default('7d'),
+        INICIS_MID: Joi.string().default('INIpayTest'),
+        INICIS_SIGN_KEY: Joi.string().required(),
+        INICIS_API_KEY: Joi.string().required(),
+        INICIS_API_IV: Joi.string().required(),
       }),
     }),
     TypeOrmModule.forRootAsync({

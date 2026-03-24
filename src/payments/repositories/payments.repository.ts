@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Payment, PaymentStatus } from '../entities/payment.entity';
 import { Order, OrderStatus } from '../../orders/entities/order.entity';
+import { OrderItem } from '../../orders/entities/order-item.entity';
 
 @Injectable()
 export class PaymentsRepository {
@@ -11,6 +12,8 @@ export class PaymentsRepository {
     private readonly paymentRepo: Repository<Payment>,
     @InjectRepository(Order)
     private readonly orderRepo: Repository<Order>,
+    @InjectRepository(OrderItem)
+    private readonly orderItemRepo: Repository<OrderItem>,
   ) {}
 
   create(data: Partial<Payment>): Payment {
@@ -35,8 +38,27 @@ export class PaymentsRepository {
     });
   }
 
+  findByMerchantUid(merchantUid: string): Promise<Payment | null> {
+    return this.paymentRepo.findOne({ where: { merchantUid } });
+  }
+
+  findByPgTid(pgTid: string): Promise<Payment | null> {
+    return this.paymentRepo.findOne({ where: { pgTid } });
+  }
+
   findOrder(orderId: string): Promise<Order | null> {
     return this.orderRepo.findOne({ where: { id: orderId } });
+  }
+
+  findOrderByOrderNumber(orderNumber: string): Promise<Order | null> {
+    return this.orderRepo.findOne({ where: { orderNumber } });
+  }
+
+  findOrderItemsByOrderId(orderId: string): Promise<OrderItem[]> {
+    return this.orderItemRepo.find({
+      where: { orderId },
+      relations: ['product'],
+    });
   }
 
   updateOrderStatus(orderId: string, status: OrderStatus): Promise<void> {

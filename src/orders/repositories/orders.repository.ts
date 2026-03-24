@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Repository } from 'typeorm';
+import { EntityManager, In, IsNull, Repository } from 'typeorm';
 import { Order } from '../entities/order.entity';
 import { OrderItem } from '../entities/order-item.entity';
 import { Payment } from '../../payments/entities/payment.entity';
@@ -19,32 +19,30 @@ export class OrdersRepository {
     private readonly productRepo: Repository<Product>,
   ) {}
 
+  // ─────────────────────────────────────────────────────────────
+  // 트랜잭션용 메서드 (EntityManager를 외부에서 주입받음)
+  // Service의 DataSource.transaction() 블록 안에서만 사용
+  // ─────────────────────────────────────────────────────────────
+
+  async saveOrderTx(manager: EntityManager, data: Partial<Order>): Promise<Order> {
+    const order = manager.create(Order, data as Order);
+    return manager.save(Order, order);
+  }
+
+  async saveOrderItemsTx(
+    manager: EntityManager,
+    items: Partial<OrderItem>[],
+  ): Promise<OrderItem[]> {
+    const orderItems = items.map((item) => manager.create(OrderItem, item as OrderItem));
+    return manager.save(OrderItem, orderItems);
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // 일반 조회 메서드 (트랜잭션 불필요)
+  // ─────────────────────────────────────────────────────────────
+
   findProductsByIds(productIds: string[]): Promise<Product[]> {
     return this.productRepo.find({ where: { id: In(productIds), isActive: true } });
-  }
-
-  createOrder(data: Partial<Order>): Order {
-    return this.orderRepo.create(data as Order);
-  }
-
-  saveOrder(order: Order): Promise<Order> {
-    return this.orderRepo.save(order);
-  }
-
-  createOrderItem(data: Partial<OrderItem>): OrderItem {
-    return this.orderItemRepo.create(data as OrderItem);
-  }
-
-  saveOrderItems(items: OrderItem[]): Promise<OrderItem[]> {
-    return this.orderItemRepo.save(items);
-  }
-
-  createPayment(data: Partial<Payment>): Payment {
-    return this.paymentRepo.create(data as Payment);
-  }
-
-  savePayment(payment: Payment): Promise<Payment> {
-    return this.paymentRepo.save(payment);
   }
 
   findGuestOrder(orderId: string, guestEmail: string): Promise<Order | null> {

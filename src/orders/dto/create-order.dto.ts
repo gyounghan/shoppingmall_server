@@ -31,13 +31,40 @@ export class CreateOrderDto {
   @Type(() => CreateOrderItemDto)
   items: CreateOrderItemDto[];
 
+  @IsOptional()
   @IsString()
-  paymentMethod: string;
+  paymentMethod?: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(255)
   note?: string;
+
+  // 배송지 정보
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  recipientName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  recipientPhone?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  postalCode?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  address?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  addressDetail?: string;
 }
 
 export class CreateGuestOrderDto extends CreateOrderDto {

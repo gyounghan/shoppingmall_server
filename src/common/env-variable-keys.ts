@@ -18,5 +18,11 @@ export const envVariableKeys = {
   jwtSecret: 'JWT_SECRET',
   jwtAccessExpires: 'JWT_ACCESS_EXPIRES',
   jwtRefreshExpires: 'JWT_REFRESH_EXPIRES',
+
+  // KG이니시스
+  inicisMid: 'INICIS_MID',
+  inicisSignKey: 'INICIS_SIGN_KEY',
+  inicisApiKey: 'INICIS_API_KEY',
+  inicisApiIv: 'INICIS_API_IV',
 } as const;
 

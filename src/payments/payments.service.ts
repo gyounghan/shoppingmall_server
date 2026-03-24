@@ -1,76 +1,232 @@
-import {
-  Injectable,
-  NotFoundException,
-  ConflictException,
-  BadRequestException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Payment, PaymentStatus } from './entities/payment.entity';
 import { OrderStatus } from '../orders/entities/order.entity';
-import { CreatePaymentDto } from './dto/create-payment.dto';
+import { PreparePaymentDto } from './dto/prepare-payment.dto';
+import { PreparePaymentResponseDto } from './dto/prepare-payment-response.dto';
+import { ApprovePaymentDto } from './dto/approve-payment.dto';
+import { RefundPaymentDto } from './dto/refund-payment.dto';
+import { WebhookPaymentDto } from './dto/webhook-payment.dto';
 import { PaymentResponseDto } from './dto/payment-response.dto';
 import { PaymentsRepository } from './repositories/payments.repository';
+import { InicisService } from './services/inicis.service';
+import { generateMerchantUid, generateTimestamp } from './services/inicis-crypto.util';
+import {
+  OrderNotFoundException,
+  OrderAlreadyPaidException,
+  PaymentNotFoundException,
+  PaymentAlreadyCompletedException,
+  PaymentAmountMismatchException,
+  PaymentApprovalFailedException,
+  PaymentRefundFailedException,
+} from '../common/exceptions';
 
 @Injectable()
 export class PaymentsService {
-  constructor(private readonly paymentsRepository: PaymentsRepository) {}
+  private readonly logger = new Logger(PaymentsService.name);
 
-  async create(createPaymentDto: CreatePaymentDto): Promise<PaymentResponseDto> {
-    const { orderId, paymentMethod, amount, meta } = createPaymentDto;
+  constructor(
+    private readonly paymentsRepository: PaymentsRepository,
+    private readonly inicisService: InicisService,
+  ) {}
+
+  /**
+   * 결제 준비 — Payment(PENDING) 생성 + 프론트엔드 초기화 데이터 반환
+   */
+  async prepare(
+    dto: PreparePaymentDto,
+    userId?: string,
+  ): Promise<PreparePaymentResponseDto> {
+    const { orderId, paymentMethod } = dto;
 
     const order = await this.paymentsRepository.findOrder(orderId);
     if (!order) {
-      throw new NotFoundException(`주문(${orderId})을 찾을 수 없습니다.`);
+      throw new OrderNotFoundException(orderId);
     }
 
     if (order.status !== OrderStatus.PENDING) {
-      throw new ConflictException('이미 처리된 주문입니다.');
+      throw new OrderAlreadyPaidException(orderId);
     }
 
     const existingPayment = await this.paymentsRepository.findCompletedByOrderId(orderId);
     if (existingPayment) {
-      throw new ConflictException('이미 완료된 결제가 존재합니다.');
+      throw new PaymentAlreadyCompletedException(existingPayment.id);
     }
 
-    if (Number(order.totalAmount) !== amount) {
-      throw new BadRequestException(
-        `결제 금액(${amount})이 주문 금액(${order.totalAmount})과 일치하지 않습니다.`,
-      );
-    }
+    const merchantUid = generateMerchantUid();
+    const timestamp = generateTimestamp();
+    const price = Number(order.totalAmount);
 
     const payment = this.paymentsRepository.create({
       orderId,
+      merchantUid,
       paymentMethod,
-      amount,
+      amount: price,
       status: PaymentStatus.PENDING,
-      meta: meta ?? null,
+      pgProvider: 'inicis',
+      buyerName: order.guestName ?? undefined,
+      buyerEmail: order.guestEmail ?? undefined,
     });
 
     const saved = await this.paymentsRepository.save(payment);
 
-    // 결제 완료 처리 (실제 PG사 연동 전 모의 처리)
-    await this.complete(saved.id);
+    // 상품명 생성
+    const orderItems = await this.paymentsRepository.findOrderItemsByOrderId(orderId);
+    const goodName =
+      orderItems.length > 0
+        ? orderItems.length === 1
+          ? orderItems[0].product?.name ?? '상품'
+          : `${orderItems[0].product?.name ?? '상품'} 외 ${orderItems.length - 1}건`
+        : '주문상품';
 
-    const completed = await this.paymentsRepository.findById(saved.id);
-    if (!completed) {
-      throw new NotFoundException(`결제(${saved.id})를 찾을 수 없습니다.`);
-    }
+    const mid = this.inicisService.getMid();
+    const signature = this.inicisService.generateSignature(order.orderNumber, price, timestamp);
+    const mKey = this.inicisService.generateMKey();
 
-    return new PaymentResponseDto(completed);
+    this.logger.log(`결제 준비 완료 - paymentId: ${saved.id}, merchantUid: ${merchantUid}`);
+
+    return new PreparePaymentResponseDto({
+      paymentId: saved.id,
+      mid,
+      orderNumber: order.orderNumber,
+      price,
+      timestamp,
+      signature,
+      mKey,
+      goodName,
+      buyerName: order.recipientName ?? order.guestName ?? '',
+      buyerEmail: order.guestEmail ?? '',
+    });
   }
 
-  async complete(paymentId: string): Promise<PaymentResponseDto> {
+  /**
+   * 결제 승인 — KG이니시스 승인 API 호출 + Payment/Order 상태 업데이트
+   */
+  async approve(dto: ApprovePaymentDto): Promise<PaymentResponseDto> {
+    const { paymentId, authToken, authUrl, timestamp, mid, orderNumber, price } = dto;
+
     const payment = await this.findPaymentOrFail(paymentId);
 
     if (payment.status !== PaymentStatus.PENDING) {
-      throw new ConflictException('대기 중인 결제만 완료 처리할 수 있습니다.');
+      throw new PaymentAlreadyCompletedException(paymentId);
+    }
+
+    if (Number(payment.amount) !== price) {
+      throw new PaymentAmountMismatchException(Number(payment.amount), price);
+    }
+
+    const result = await this.inicisService.requestApproval({
+      authToken,
+      authUrl: authUrl ?? '',
+      timestamp,
+      mid,
+      orderNumber,
+      price,
+    });
+
+    if (result.resultCode !== '0000') {
+      payment.status = PaymentStatus.FAILED;
+      payment.pgResultCode = result.resultCode;
+      payment.pgResultMessage = result.resultMsg;
+      await this.paymentsRepository.save(payment);
+
+      throw new PaymentApprovalFailedException(result.resultCode, result.resultMsg);
+    }
+
+    // 승인 성공 — Payment 업데이트
+    payment.status = PaymentStatus.COMPLETED;
+    payment.pgTid = result.tid;
+    payment.pgResultCode = result.resultCode;
+    payment.pgResultMessage = result.resultMsg;
+    payment.approvedAt = `${result.applDate}${result.applTime}`;
+    payment.cardNumber = result.cardNum ?? null;
+    payment.cardCompany = result.cardName ?? null;
+    payment.bankName = result.bankName ?? null;
+    payment.buyerName = result.buyerName ?? payment.buyerName;
+    payment.buyerEmail = result.buyerEmail ?? payment.buyerEmail;
+
+    await this.paymentsRepository.save(payment);
+
+    // Order 상태 업데이트
+    await this.paymentsRepository.updateOrderStatus(payment.orderId, OrderStatus.PAID);
+
+    this.logger.log(`결제 승인 완료 - paymentId: ${paymentId}, tid: ${result.tid}`);
+
+    return new PaymentResponseDto(payment);
+  }
+
+  /**
+   * 환불 — KG이니시스 취소 API 호출 + 상태 업데이트
+   */
+  async refund(paymentId: string, dto: RefundPaymentDto): Promise<PaymentResponseDto> {
+    const payment = await this.findPaymentOrFail(paymentId);
+
+    if (payment.status !== PaymentStatus.COMPLETED) {
+      throw new PaymentAlreadyCompletedException(paymentId);
+    }
+
+    if (!payment.pgTid) {
+      // pgTid 없으면 PG사 환불 불필요 (테스트/레거시 데이터)
+      payment.status = PaymentStatus.REFUNDED;
+      await this.paymentsRepository.save(payment);
+      await this.paymentsRepository.updateOrderStatus(payment.orderId, OrderStatus.REFUNDED);
+      return new PaymentResponseDto(payment);
+    }
+
+    const result = await this.inicisService.requestRefund({
+      tid: payment.pgTid,
+      msg: dto.reason,
+      price: Number(payment.amount),
+      confirmPrice: dto.refundAmount,
+    });
+
+    if (result.resultCode !== '00') {
+      throw new PaymentRefundFailedException(result.resultCode, result.resultMsg);
+    }
+
+    payment.status = PaymentStatus.REFUNDED;
+    await this.paymentsRepository.save(payment);
+
+    await this.paymentsRepository.updateOrderStatus(payment.orderId, OrderStatus.REFUNDED);
+
+    this.logger.log(`결제 환불 완료 - paymentId: ${paymentId}`);
+
+    return new PaymentResponseDto(payment);
+  }
+
+  /**
+   * 가상계좌 입금통보 웹훅 처리
+   */
+  async handleWebhook(dto: WebhookPaymentDto): Promise<void> {
+    const { no_tid, no_oid, amt_input, cl_status } = dto;
+
+    // 입금 완료(cl_status=21)만 처리
+    if (cl_status !== '21') {
+      this.logger.log(`웹훅 무시 - status: ${cl_status}, oid: ${no_oid}`);
+      return;
+    }
+
+    const order = await this.paymentsRepository.findOrderByOrderNumber(no_oid);
+    if (!order) {
+      this.logger.warn(`웹훅 - 주문 없음: ${no_oid}`);
+      return;
+    }
+
+    const payments = await this.paymentsRepository.findByOrderId(order.id);
+    const payment = payments.find((p) => p.status === PaymentStatus.PENDING);
+
+    if (!payment) {
+      this.logger.warn(`웹훅 - 대기 중인 결제 없음: ${no_oid}`);
+      return;
     }
 
     payment.status = PaymentStatus.COMPLETED;
+    payment.pgTid = no_tid;
+    payment.approvedAt = `${dto.dt_trans}${dto.tm_trans}`;
     await this.paymentsRepository.save(payment);
 
-    await this.paymentsRepository.updateOrderStatus(payment.orderId, OrderStatus.PAID);
+    await this.paymentsRepository.updateOrderStatus(order.id, OrderStatus.PAID);
 
-    return new PaymentResponseDto(payment);
+    this.logger.log(`가상계좌 입금 확인 - oid: ${no_oid}, amount: ${amt_input}`);
   }
 
   async findByOrderId(orderId: string): Promise<PaymentResponseDto[]> {
@@ -83,25 +239,10 @@ export class PaymentsService {
     return new PaymentResponseDto(payment);
   }
 
-  async refund(paymentId: string): Promise<PaymentResponseDto> {
-    const payment = await this.findPaymentOrFail(paymentId);
-
-    if (payment.status !== PaymentStatus.COMPLETED) {
-      throw new ConflictException('완료된 결제만 환불할 수 있습니다.');
-    }
-
-    payment.status = PaymentStatus.REFUNDED;
-    await this.paymentsRepository.save(payment);
-
-    await this.paymentsRepository.updateOrderStatus(payment.orderId, OrderStatus.CANCELLED);
-
-    return new PaymentResponseDto(payment);
-  }
-
   private async findPaymentOrFail(paymentId: string): Promise<Payment> {
     const payment = await this.paymentsRepository.findById(paymentId);
     if (!payment) {
-      throw new NotFoundException(`결제(${paymentId})를 찾을 수 없습니다.`);
+      throw new PaymentNotFoundException(paymentId);
     }
     return payment;
   }

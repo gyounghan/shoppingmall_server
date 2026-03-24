@@ -1,12 +1,32 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { CreateOrderDto, CreateGuestOrderDto } from './dto/create-order.dto';
 import { OrderResponseDto } from './dto/order-response.dto';
 import { OrdersRepository } from './repositories/orders.repository';
+import {
+  OrderNotFoundException,
+  ProductNotFoundException,
+} from '../common/exceptions';
+import { generateOrderNumber } from '../payments/services/inicis-crypto.util';
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly ordersRepository: OrdersRepository) {}
+  private readonly logger = new Logger(OrdersService.name);
 
+  constructor(
+    private readonly ordersRepository: OrdersRepository,
+    private readonly dataSource: DataSource,
+  ) {}
+
+  /**
+   * 주문 생성
+   *
+   * 트랜잭션을 사용하는 이유:
+   * Order → OrderItem 두 테이블에 순차적으로 저장합니다.
+   * 중간에 실패하면 이전 저장 내역이 자동으로 롤백되어 데이터 정합성을 보장합니다.
+   *
+   * Payment는 /payments/prepare에서 별도 생성합니다.
+   */
   async create(userId: string | null, createDto: CreateOrderDto): Promise<OrderResponseDto> {
     const productIds = createDto.items.map((item) => item.productId);
     const products = await this.ordersRepository.findProductsByIds(productIds);
@@ -15,7 +35,7 @@ export class OrdersService {
     const orderItemsPayload = createDto.items.map((item) => {
       const product = productMap.get(item.productId);
       if (!product) {
-        throw new NotFoundException(`상품을 찾을 수 없습니다. (ID: ${item.productId})`);
+        throw new ProductNotFoundException(item.productId);
       }
       return {
         productId: item.productId,
@@ -32,46 +52,48 @@ export class OrdersService {
 
     const isGuest = userId === null;
     const guestDto = createDto as CreateGuestOrderDto;
+    const orderNumber = generateOrderNumber();
 
-    const order = this.ordersRepository.createOrder({
-      userId: isGuest ? null : userId,
-      guestName: isGuest ? guestDto.guestName : null,
-      guestEmail: isGuest ? guestDto.guestEmail : null,
-      guestPhone: isGuest ? guestDto.guestPhone : null,
-      totalAmount,
-      note: createDto.note ?? null,
+    this.logger.log(`주문 생성 시작 - userId: ${userId ?? 'guest'}, items: ${createDto.items.length}`);
+
+    const result = await this.dataSource.transaction(async (manager) => {
+      const savedOrder = await this.ordersRepository.saveOrderTx(manager, {
+        orderNumber,
+        userId: isGuest ? null : userId,
+        guestName: isGuest ? guestDto.guestName : null,
+        guestEmail: isGuest ? guestDto.guestEmail : null,
+        guestPhone: isGuest ? guestDto.guestPhone : null,
+        recipientName: createDto.recipientName ?? null,
+        recipientPhone: createDto.recipientPhone ?? null,
+        postalCode: createDto.postalCode ?? null,
+        address: createDto.address ?? null,
+        addressDetail: createDto.addressDetail ?? null,
+        totalAmount,
+        note: createDto.note ?? null,
+      });
+
+      const savedItems = await this.ordersRepository.saveOrderItemsTx(
+        manager,
+        orderItemsPayload.map((item) => ({ orderId: savedOrder.id, ...item })),
+      );
+
+      return new OrderResponseDto(savedOrder, savedItems);
     });
-    const savedOrder = await this.ordersRepository.saveOrder(order);
 
-    const orderItems = orderItemsPayload.map((item) =>
-      this.ordersRepository.createOrderItem({ orderId: savedOrder.id, ...item }),
-    );
-    const savedItems = await this.ordersRepository.saveOrderItems(orderItems);
-
-    const payment = this.ordersRepository.createPayment({
-      orderId: savedOrder.id,
-      paymentMethod: createDto.paymentMethod,
-      amount: totalAmount,
-    });
-    const savedPayment = await this.ordersRepository.savePayment(payment);
-
-    return new OrderResponseDto(savedOrder, savedItems, savedPayment);
+    this.logger.log(`주문 생성 완료 - orderId: ${result.id}, orderNumber: ${orderNumber}`);
+    return result;
   }
 
   async findByGuestOrderId(orderId: string, email: string): Promise<OrderResponseDto> {
     const order = await this.ordersRepository.findGuestOrder(orderId, email);
     if (!order) {
-      throw new NotFoundException('주문을 찾을 수 없거나 이메일이 일치하지 않습니다.');
+      throw new OrderNotFoundException(orderId);
     }
 
     const [items, payment] = await Promise.all([
       this.ordersRepository.findItemsByOrderId(orderId),
       this.ordersRepository.findPaymentByOrderId(orderId),
     ]);
-
-    if (!payment) {
-      throw new NotFoundException(`결제 정보를 찾을 수 없습니다.`);
-    }
 
     return new OrderResponseDto(order, items, payment);
   }
@@ -85,11 +107,6 @@ export class OrdersService {
           this.ordersRepository.findItemsByOrderId(order.id),
           this.ordersRepository.findPaymentByOrderId(order.id),
         ]);
-        if (!payment) {
-          throw new NotFoundException(
-            `결제 정보를 찾을 수 없습니다. (orderId: ${order.id})`,
-          );
-        }
         return new OrderResponseDto(order, items, payment);
       }),
     );
