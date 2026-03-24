@@ -6,6 +6,7 @@ import { seedBrands } from '../brands/brands.seed';
 import { seedCategories } from '../categories/categories.seed';
 import { seedProducts } from '../products/products.seed';
 import { seedSimulatorSets } from '../simulator/simulator.seed';
+import { seedProductImages } from '../products/products-image.seed';
 import { Category } from '../categories/entities/category.entity';
 import { Brand } from '../brands/entities/brand.entity';
 
@@ -40,8 +41,12 @@ async function bootstrap() {
     await seedProducts(dataSource, categoryNameToId, brandSlugToId);
 
     // 5. 시뮬레이터 세트 (프리미엄/가심비/가성비)
-    console.log('\n[4/4] 시뮬레이터 시드...');
+    console.log('\n[4/5] 시뮬레이터 시드...');
     await seedSimulatorSets(dataSource);
+
+    // 6. 상품 이미지 (kumhomarine.com 실제 이미지)
+    console.log('\n[5/5] 상품 이미지 시드...');
+    await seedProductImages(dataSource);
 
     console.log('\n===== 시드 데이터 생성 완료 =====\n');
   } catch (error) {
