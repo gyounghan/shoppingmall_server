@@ -8,18 +8,23 @@ import {
   Delete,
   UseGuards,
   Request,
+  Headers,
   HttpCode,
   HttpStatus,
   ParseUUIDPipe,
+  BadRequestException,
 } from '@nestjs/common';
 import { CartService } from './cart.service';
 import { CreateCartItemDto } from './dto/create-cart-item.dto';
 import { UpdateCartItemDto } from './dto/update-cart-item.dto';
+import { MergeCartDto } from './dto/merge-cart.dto';
 import { CartItemResponseDto } from './dto/cart-item-response.dto';
+import { CartOwner } from './repositories/cart.repository';
+import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @Controller('cart')
-@UseGuards(JwtAuthGuard)
+@UseGuards(OptionalJwtAuthGuard)
 export class CartController {
   constructor(private readonly cartService: CartService) {}
 
@@ -27,38 +32,73 @@ export class CartController {
   @HttpCode(HttpStatus.CREATED)
   async addItem(
     @Request() req,
+    @Headers('x-guest-token') guestToken: string,
     @Body() createCartItemDto: CreateCartItemDto,
   ): Promise<CartItemResponseDto> {
-    return this.cartService.addItem(req.user.id, createCartItemDto);
+    const owner = this.resolveOwner(req.user, guestToken);
+    return this.cartService.addItem(owner, createCartItemDto);
   }
 
   @Get()
-  async findAll(@Request() req): Promise<CartItemResponseDto[]> {
-    return this.cartService.findAll(req.user.id);
+  async findAll(
+    @Request() req,
+    @Headers('x-guest-token') guestToken: string,
+  ): Promise<CartItemResponseDto[]> {
+    const owner = this.resolveOwner(req.user, guestToken);
+    return this.cartService.findAll(owner);
   }
 
   @Patch(':itemId')
   async update(
     @Request() req,
+    @Headers('x-guest-token') guestToken: string,
     @Param('itemId', ParseUUIDPipe) itemId: string,
     @Body() updateCartItemDto: UpdateCartItemDto,
   ): Promise<CartItemResponseDto> {
-    return this.cartService.update(req.user.id, itemId, updateCartItemDto);
+    const owner = this.resolveOwner(req.user, guestToken);
+    return this.cartService.update(owner, itemId, updateCartItemDto);
   }
 
   @Delete(':itemId')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
     @Request() req,
+    @Headers('x-guest-token') guestToken: string,
     @Param('itemId', ParseUUIDPipe) itemId: string,
   ): Promise<void> {
-    return this.cartService.remove(req.user.id, itemId);
+    const owner = this.resolveOwner(req.user, guestToken);
+    return this.cartService.remove(owner, itemId);
   }
 
   @Delete()
   @HttpCode(HttpStatus.NO_CONTENT)
-  async clear(@Request() req): Promise<void> {
-    return this.cartService.clear(req.user.id);
+  async clear(
+    @Request() req,
+    @Headers('x-guest-token') guestToken: string,
+  ): Promise<void> {
+    const owner = this.resolveOwner(req.user, guestToken);
+    return this.cartService.clear(owner);
+  }
+
+  @Post('merge')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async merge(
+    @Request() req,
+    @Body() mergeCartDto: MergeCartDto,
+  ): Promise<CartItemResponseDto[]> {
+    return this.cartService.merge(req.user.id, mergeCartDto.guestToken);
+  }
+
+  private resolveOwner(user: any, guestToken: string): CartOwner {
+    if (user?.id) {
+      return { userId: user.id };
+    }
+    if (guestToken) {
+      return { guestToken };
+    }
+    throw new BadRequestException(
+      '인증 토큰 또는 X-Guest-Token 헤더가 필요합니다.',
+    );
   }
 }
-

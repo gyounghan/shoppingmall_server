@@ -5,6 +5,11 @@ import { CartItem } from '../entities/cart-item.entity';
 import { Product } from '../../products/entities/product.entity';
 import { ProductOption } from '../../products/entities/product-option.entity';
 
+export interface CartOwner {
+  userId?: string;
+  guestToken?: string;
+}
+
 @Injectable()
 export class CartRepository {
   constructor(
@@ -27,38 +32,50 @@ export class CartRepository {
   }
 
   findExisting(
-    userId: string,
+    owner: CartOwner,
     productId: string,
     optionId: string | null,
   ): Promise<CartItem | null> {
+    const where = {
+      ...this.ownerWhere(owner),
+      productId,
+      optionId: optionId ?? undefined,
+    };
     return this.cartItemRepo.findOne({
-      where: { userId, productId, optionId: optionId ?? undefined },
+      where,
       relations: ['product', 'option'],
     });
   }
 
-  findByUser(userId: string): Promise<CartItem[]> {
+  findByOwner(owner: CartOwner): Promise<CartItem[]> {
     return this.cartItemRepo.find({
-      where: { userId },
+      where: this.ownerWhere(owner),
       relations: ['product', 'option'],
       order: { createdAt: 'DESC' },
     });
   }
 
-  findOneById(id: string, userId: string): Promise<CartItem | null> {
+  findOneById(id: string, owner: CartOwner): Promise<CartItem | null> {
     return this.cartItemRepo.findOne({
-      where: { id, userId },
+      where: { id, ...this.ownerWhere(owner) },
       relations: ['product', 'option'],
     });
   }
 
-  findOneByIdForDelete(id: string, userId: string): Promise<CartItem | null> {
-    return this.cartItemRepo.findOne({ where: { id, userId } });
+  findOneByIdForDelete(id: string, owner: CartOwner): Promise<CartItem | null> {
+    return this.cartItemRepo.findOne({ where: { id, ...this.ownerWhere(owner) } });
   }
 
   findOneByIdWithRelations(id: string): Promise<CartItem | null> {
     return this.cartItemRepo.findOne({
       where: { id },
+      relations: ['product', 'option'],
+    });
+  }
+
+  findByGuestToken(guestToken: string): Promise<CartItem[]> {
+    return this.cartItemRepo.find({
+      where: { guestToken },
       relations: ['product', 'option'],
     });
   }
@@ -75,7 +92,18 @@ export class CartRepository {
     return this.cartItemRepo.remove(item);
   }
 
-  deleteByUser(userId: string): Promise<void> {
-    return this.cartItemRepo.delete({ userId }).then(() => undefined);
+  deleteByOwner(owner: CartOwner): Promise<void> {
+    return this.cartItemRepo.delete(this.ownerWhere(owner)).then(() => undefined);
+  }
+
+  deleteByGuestToken(guestToken: string): Promise<void> {
+    return this.cartItemRepo.delete({ guestToken }).then(() => undefined);
+  }
+
+  private ownerWhere(owner: CartOwner): Record<string, string> {
+    if (owner.userId) {
+      return { userId: owner.userId };
+    }
+    return { guestToken: owner.guestToken! };
   }
 }

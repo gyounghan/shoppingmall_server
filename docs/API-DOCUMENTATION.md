@@ -843,15 +843,23 @@ DELETE /products/:id
 
 ---
 
-## 7. 장바구니 (Cart) — 인증 필요
+## 7. 장바구니 (Cart) — 회원/비회원 모두 사용 가능
 
-모든 요청에 `Authorization: Bearer <token>` 필요.
+회원은 `Authorization: Bearer <token>`, 비회원은 `X-Guest-Token: <uuid>` 헤더를 사용한다.
+두 헤더가 모두 있으면 JWT(회원)가 우선된다.
 
 ### 7.1 장바구니 조회
 
 ```
 GET /cart
 ```
+
+**Headers** (택 1)
+
+| 헤더 | 설명 |
+|------|------|
+| `Authorization: Bearer <token>` | 회원 |
+| `X-Guest-Token: <uuid>` | 비회원 |
 
 **Response** `200 OK`
 
@@ -898,7 +906,7 @@ POST /cart
 | optionId | string | X | UUID (상품 옵션) |
 | quantity | number | O | >= 1 |
 
-**Response** `201 Created`  
+**Response** `201 Created`
 (장바구니 항목 객체)
 
 ---
@@ -945,14 +953,53 @@ DELETE /cart
 
 ---
 
-## 8. 위시리스트 (Wishlist) — 인증 필요
+### 7.6 장바구니 병합 (로그인 시) — 인증 필요
+
+비회원 장바구니 데이터를 회원 계정으로 병합한다. 로그인 직후 호출한다.
+
+```
+POST /cart/merge
+Authorization: Bearer <token>
+```
+
+**Request Body**
+
+```json
+{
+  "guestToken": "550e8400-e29b-41d4-a716-446655440000"
+}
+```
+
+| 필드 | 타입 | 필수 | 제약 |
+|------|------|------|------|
+| guestToken | string | O | UUID (비회원 토큰) |
+
+**Response** `200 OK`
+(병합된 장바구니 목록 배열)
+
+**병합 규칙:**
+- 같은 상품+옵션이 회원 장바구니에 이미 존재 → 수량 합산
+- 존재하지 않는 상품 → 회원 장바구니에 추가
+- 병합 후 비회원 데이터 삭제
+
+---
+
+## 8. 위시리스트 (Wishlist) — 회원/비회원 모두 사용 가능
+
+회원은 `Authorization: Bearer <token>`, 비회원은 `X-Guest-Token: <uuid>` 헤더를 사용한다.
 
 ### 8.1 위시리스트 조회
 
 ```
 GET /wishlist
-Authorization: Bearer <token>
 ```
+
+**Headers** (택 1)
+
+| 헤더 | 설명 |
+|------|------|
+| `Authorization: Bearer <token>` | 회원 |
+| `X-Guest-Token: <uuid>` | 비회원 |
 
 **Response** `200 OK`
 
@@ -974,7 +1021,6 @@ Authorization: Bearer <token>
 
 ```
 POST /wishlist
-Authorization: Bearer <token>
 ```
 
 **Request Body**
@@ -989,7 +1035,7 @@ Authorization: Bearer <token>
 |------|------|------|
 | productId | string | O | UUID |
 
-**Response** `201 Created`  
+**Response** `201 Created`
 (위시리스트 항목 객체)
 
 ---
@@ -1011,6 +1057,37 @@ DELETE /wishlist/product/:productId
 ```
 
 **Response** `204 No Content`
+
+---
+
+### 8.5 위시리스트 병합 (로그인 시) — 인증 필요
+
+비회원 찜 데이터를 회원 계정으로 병합한다. 로그인 직후 호출한다.
+
+```
+POST /wishlist/merge
+Authorization: Bearer <token>
+```
+
+**Request Body**
+
+```json
+{
+  "guestToken": "550e8400-e29b-41d4-a716-446655440000"
+}
+```
+
+| 필드 | 타입 | 필수 | 제약 |
+|------|------|------|------|
+| guestToken | string | O | UUID (비회원 토큰) |
+
+**Response** `200 OK`
+(병합된 위시리스트 목록 배열)
+
+**병합 규칙:**
+- 같은 상품이 회원 위시리스트에 이미 존재 → 비회원 항목 무시 (중복 방지)
+- 존재하지 않는 상품 → 회원 위시리스트에 추가
+- 병합 후 비회원 데이터 삭제
 
 ---
 

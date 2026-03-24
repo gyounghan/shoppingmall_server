@@ -4,6 +4,11 @@ import { Repository } from 'typeorm';
 import { WishlistItem } from '../entities/wishlist-item.entity';
 import { Product } from '../../products/entities/product.entity';
 
+export interface WishlistOwner {
+  userId?: string;
+  guestToken?: string;
+}
+
 @Injectable()
 export class WishlistRepository {
   constructor(
@@ -17,25 +22,36 @@ export class WishlistRepository {
     return this.productRepo.findOne({ where: { id: productId, isActive: true } });
   }
 
-  findExisting(userId: string, productId: string): Promise<WishlistItem | null> {
-    return this.wishlistItemRepo.findOne({ where: { userId, productId } });
+  findExisting(owner: WishlistOwner, productId: string): Promise<WishlistItem | null> {
+    return this.wishlistItemRepo.findOne({
+      where: { ...this.ownerWhere(owner), productId },
+    });
   }
 
-  findByUser(userId: string): Promise<WishlistItem[]> {
+  findByOwner(owner: WishlistOwner): Promise<WishlistItem[]> {
     return this.wishlistItemRepo.find({
-      where: { userId },
+      where: this.ownerWhere(owner),
       relations: ['product'],
       order: { createdAt: 'DESC' },
     });
   }
 
-  findOneById(id: string, userId: string): Promise<WishlistItem | null> {
-    return this.wishlistItemRepo.findOne({ where: { id, userId } });
+  findOneById(id: string, owner: WishlistOwner): Promise<WishlistItem | null> {
+    return this.wishlistItemRepo.findOne({
+      where: { id, ...this.ownerWhere(owner) },
+    });
   }
 
   findOneByIdWithRelations(id: string): Promise<WishlistItem | null> {
     return this.wishlistItemRepo.findOne({
       where: { id },
+      relations: ['product'],
+    });
+  }
+
+  findByGuestToken(guestToken: string): Promise<WishlistItem[]> {
+    return this.wishlistItemRepo.find({
+      where: { guestToken },
       relations: ['product'],
     });
   }
@@ -50,5 +66,16 @@ export class WishlistRepository {
 
   remove(item: WishlistItem): Promise<WishlistItem> {
     return this.wishlistItemRepo.remove(item);
+  }
+
+  deleteByGuestToken(guestToken: string): Promise<void> {
+    return this.wishlistItemRepo.delete({ guestToken }).then(() => undefined);
+  }
+
+  private ownerWhere(owner: WishlistOwner): Record<string, string> {
+    if (owner.userId) {
+      return { userId: owner.userId };
+    }
+    return { guestToken: owner.guestToken! };
   }
 }

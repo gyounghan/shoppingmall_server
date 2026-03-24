@@ -1,19 +1,18 @@
 import {
   Injectable,
   NotFoundException,
-  BadRequestException,
 } from '@nestjs/common';
 import { CreateCartItemDto } from './dto/create-cart-item.dto';
 import { UpdateCartItemDto } from './dto/update-cart-item.dto';
 import { CartItemResponseDto } from './dto/cart-item-response.dto';
-import { CartRepository } from './repositories/cart.repository';
+import { CartRepository, CartOwner } from './repositories/cart.repository';
 
 @Injectable()
 export class CartService {
   constructor(private readonly cartRepository: CartRepository) {}
 
   async addItem(
-    userId: string,
+    owner: CartOwner,
     createCartItemDto: CreateCartItemDto,
   ): Promise<CartItemResponseDto> {
     const product = await this.cartRepository.findProduct(createCartItemDto.productId);
@@ -34,7 +33,7 @@ export class CartService {
     }
 
     const existingItem = await this.cartRepository.findExisting(
-      userId,
+      owner,
       createCartItemDto.productId,
       createCartItemDto.optionId ?? null,
     );
@@ -46,7 +45,8 @@ export class CartService {
     }
 
     const cartItem = this.cartRepository.create({
-      userId,
+      userId: owner.userId ?? null,
+      guestToken: owner.guestToken ?? null,
       productId: createCartItemDto.productId,
       optionId: createCartItemDto.optionId ?? null,
       quantity: createCartItemDto.quantity,
@@ -62,17 +62,17 @@ export class CartService {
     return new CartItemResponseDto(itemWithRelations);
   }
 
-  async findAll(userId: string): Promise<CartItemResponseDto[]> {
-    const cartItems = await this.cartRepository.findByUser(userId);
+  async findAll(owner: CartOwner): Promise<CartItemResponseDto[]> {
+    const cartItems = await this.cartRepository.findByOwner(owner);
     return cartItems.map((item) => new CartItemResponseDto(item));
   }
 
   async update(
-    userId: string,
+    owner: CartOwner,
     itemId: string,
     updateCartItemDto: UpdateCartItemDto,
   ): Promise<CartItemResponseDto> {
-    const cartItem = await this.cartRepository.findOneById(itemId, userId);
+    const cartItem = await this.cartRepository.findOneById(itemId, owner);
 
     if (!cartItem) {
       throw new NotFoundException('장바구니 아이템을 찾을 수 없습니다.');
@@ -84,8 +84,8 @@ export class CartService {
     return new CartItemResponseDto(updatedItem);
   }
 
-  async remove(userId: string, itemId: string): Promise<void> {
-    const cartItem = await this.cartRepository.findOneByIdForDelete(itemId, userId);
+  async remove(owner: CartOwner, itemId: string): Promise<void> {
+    const cartItem = await this.cartRepository.findOneByIdForDelete(itemId, owner);
 
     if (!cartItem) {
       throw new NotFoundException('장바구니 아이템을 찾을 수 없습니다.');
@@ -94,7 +94,34 @@ export class CartService {
     await this.cartRepository.remove(cartItem);
   }
 
-  async clear(userId: string): Promise<void> {
-    await this.cartRepository.deleteByUser(userId);
+  async clear(owner: CartOwner): Promise<void> {
+    await this.cartRepository.deleteByOwner(owner);
+  }
+
+  async merge(userId: string, guestToken: string): Promise<CartItemResponseDto[]> {
+    const guestItems = await this.cartRepository.findByGuestToken(guestToken);
+
+    for (const guestItem of guestItems) {
+      const existingItem = await this.cartRepository.findExisting(
+        { userId },
+        guestItem.productId,
+        guestItem.optionId,
+      );
+
+      if (existingItem) {
+        existingItem.quantity += guestItem.quantity;
+        await this.cartRepository.save(existingItem);
+      } else {
+        guestItem.userId = userId;
+        guestItem.guestToken = null;
+        await this.cartRepository.save(guestItem);
+      }
+    }
+
+    // 병합 후 남은 guestToken 데이터 삭제 (중복 합산된 항목)
+    await this.cartRepository.deleteByGuestToken(guestToken);
+
+    const mergedItems = await this.cartRepository.findByOwner({ userId });
+    return mergedItems.map((item) => new CartItemResponseDto(item));
   }
 }

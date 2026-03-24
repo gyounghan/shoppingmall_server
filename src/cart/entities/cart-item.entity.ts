@@ -18,12 +18,16 @@ export class CartItem {
   id: string;
 
   @Index()
-  @Column({ type: 'varchar', length: 50 })
-  userId: string;
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  userId: string | null;
 
-  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @ManyToOne(() => User, { onDelete: 'CASCADE', nullable: true })
   @JoinColumn({ name: 'userId' })
   user: User;
+
+  @Index()
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  guestToken: string | null;
 
   @Index()
   @Column({ type: 'varchar', length: 50 })

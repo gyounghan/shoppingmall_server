@@ -6,17 +6,22 @@ import {
   Delete,
   UseGuards,
   Request,
+  Headers,
   HttpCode,
   HttpStatus,
   ParseUUIDPipe,
   Body,
+  BadRequestException,
 } from '@nestjs/common';
 import { WishlistService } from './wishlist.service';
 import { WishlistItemResponseDto } from './dto/wishlist-item-response.dto';
+import { MergeWishlistDto } from './dto/merge-wishlist.dto';
+import { WishlistOwner } from './repositories/wishlist.repository';
+import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @Controller('wishlist')
-@UseGuards(JwtAuthGuard)
+@UseGuards(OptionalJwtAuthGuard)
 export class WishlistController {
   constructor(private readonly wishlistService: WishlistService) {}
 
@@ -24,32 +29,63 @@ export class WishlistController {
   @HttpCode(HttpStatus.CREATED)
   async addItem(
     @Request() req,
+    @Headers('x-guest-token') guestToken: string,
     @Body('productId', ParseUUIDPipe) productId: string,
   ): Promise<WishlistItemResponseDto> {
-    return this.wishlistService.addItem(req.user.id, productId);
+    const owner = this.resolveOwner(req.user, guestToken);
+    return this.wishlistService.addItem(owner, productId);
   }
 
   @Get()
-  async findAll(@Request() req): Promise<WishlistItemResponseDto[]> {
-    return this.wishlistService.findAll(req.user.id);
+  async findAll(
+    @Request() req,
+    @Headers('x-guest-token') guestToken: string,
+  ): Promise<WishlistItemResponseDto[]> {
+    const owner = this.resolveOwner(req.user, guestToken);
+    return this.wishlistService.findAll(owner);
   }
 
   @Delete(':itemId')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
     @Request() req,
+    @Headers('x-guest-token') guestToken: string,
     @Param('itemId', ParseUUIDPipe) itemId: string,
   ): Promise<void> {
-    return this.wishlistService.remove(req.user.id, itemId);
+    const owner = this.resolveOwner(req.user, guestToken);
+    return this.wishlistService.remove(owner, itemId);
   }
 
   @Delete('product/:productId')
   @HttpCode(HttpStatus.NO_CONTENT)
   async removeByProductId(
     @Request() req,
+    @Headers('x-guest-token') guestToken: string,
     @Param('productId', ParseUUIDPipe) productId: string,
   ): Promise<void> {
-    return this.wishlistService.removeByProductId(req.user.id, productId);
+    const owner = this.resolveOwner(req.user, guestToken);
+    return this.wishlistService.removeByProductId(owner, productId);
+  }
+
+  @Post('merge')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async merge(
+    @Request() req,
+    @Body() mergeWishlistDto: MergeWishlistDto,
+  ): Promise<WishlistItemResponseDto[]> {
+    return this.wishlistService.merge(req.user.id, mergeWishlistDto.guestToken);
+  }
+
+  private resolveOwner(user: any, guestToken: string): WishlistOwner {
+    if (user?.id) {
+      return { userId: user.id };
+    }
+    if (guestToken) {
+      return { guestToken };
+    }
+    throw new BadRequestException(
+      '인증 토큰 또는 X-Guest-Token 헤더가 필요합니다.',
+    );
   }
 }
-
