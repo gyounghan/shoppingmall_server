@@ -111,17 +111,20 @@ export class PaymentsService {
       throw new PaymentAlreadyCompletedException(paymentId);
     }
 
-    if (Number(payment.amount) !== price) {
-      throw new PaymentAmountMismatchException(Number(payment.amount), price);
+    // 클라이언트 금액과 서버 DB 금액 일치 확인 (위변조 방지)
+    const serverPrice = Number(payment.amount);
+    if (serverPrice !== price) {
+      throw new PaymentAmountMismatchException(serverPrice, price);
     }
 
+    // PG사 승인 요청은 서버 DB 금액만 사용 (클라이언트 입력값 신뢰하지 않음)
     const result = await this.inicisService.requestApproval({
       authToken,
       authUrl: authUrl ?? '',
       timestamp,
       mid,
       orderNumber,
-      price,
+      price: serverPrice,
     });
 
     if (result.resultCode !== '0000') {

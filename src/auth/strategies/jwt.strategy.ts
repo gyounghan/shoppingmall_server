@@ -11,12 +11,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private readonly authService: AuthService,
     private readonly configService: ConfigService,
   ) {
+    const jwtSecret = configService.get<string>(envVariableKeys.jwtSecret);
+    if (!jwtSecret) {
+      throw new Error('JWT_SECRET 환경변수가 설정되지 않았습니다.');
+    }
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey:
-        configService.get<string>(envVariableKeys.jwtSecret) ||
-        'your-secret-key-change-in-production',
+      secretOrKey: jwtSecret,
     });
   }
 

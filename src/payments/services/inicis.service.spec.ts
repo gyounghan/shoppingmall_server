@@ -12,9 +12,9 @@ describe('InicisService', () => {
 
   const mockConfig = {
     INICIS_MID: 'INIpayTest',
-    INICIS_SIGN_KEY: 'SU5JdGVjaDBFQkdOclhRM2dNMWI=',
-    INICIS_API_KEY: 'ItEQKi3rY7uvDS8l',
-    INICIS_API_IV: 'HYb3yQ4f65QL89==',
+    INICIS_SIGN_KEY: 'dGVzdC1zaWduLWtleS1mb3ItdW5pdC10ZXN0',
+    INICIS_API_KEY: 'TestApiKey123456', // AES-128-CBC: 정확히 16바이트
+    INICIS_API_IV: 'TestApiIv1234567', // AES-128-CBC: 정확히 16바이트
   };
 
   beforeEach(async () => {

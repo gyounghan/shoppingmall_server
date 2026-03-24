@@ -20,6 +20,9 @@ import { MergeWishlistDto } from './dto/merge-wishlist.dto';
 import { WishlistOwner } from './repositories/wishlist.repository';
 import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { ParseGuestTokenPipe } from '../common/pipes/parse-guest-token.pipe';
+
+const guestTokenPipe = new ParseGuestTokenPipe();
 
 @Controller('wishlist')
 @UseGuards(OptionalJwtAuthGuard)
@@ -83,8 +86,9 @@ export class WishlistController {
     if (user?.id) {
       return { userId: user.id };
     }
-    if (guestToken) {
-      return { guestToken };
+    const validated = guestTokenPipe.transform(guestToken);
+    if (validated) {
+      return { guestToken: validated };
     }
     throw new BadRequestException(
       '인증 토큰 또는 X-Guest-Token 헤더가 필요합니다.',

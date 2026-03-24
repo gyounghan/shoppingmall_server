@@ -6,11 +6,13 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Post,
   Query,
   Request,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto, CreateGuestOrderDto } from './dto/create-order.dto';
@@ -31,14 +33,16 @@ export class OrdersController {
   }
 
   @Post('guest')
+  @Throttle({ default: { ttl: 60000, limit: 5 } })
   @HttpCode(HttpStatus.CREATED)
   async createGuest(@Body() createDto: CreateGuestOrderDto): Promise<OrderResponseDto> {
     return this.ordersService.create(null, createDto);
   }
 
   @Get('guest/:orderId')
+  @Throttle({ default: { ttl: 60000, limit: 10 } })
   async findGuestOrder(
-    @Param('orderId') orderId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
     @Query('email') email: string,
   ): Promise<OrderResponseDto> {
     if (!email?.trim()) {

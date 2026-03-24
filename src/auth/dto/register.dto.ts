@@ -1,4 +1,4 @@
-import { IsEmail, IsString, MinLength, IsOptional, Matches } from 'class-validator';
+import { IsEmail, IsString, MinLength, MaxLength, IsOptional, Matches } from 'class-validator';
 
 export class RegisterDto {
   @IsEmail({}, { message: '올바른 이메일 형식이 아닙니다.' })
@@ -6,6 +6,7 @@ export class RegisterDto {
 
   @IsString()
   @MinLength(8, { message: '비밀번호는 최소 8자 이상이어야 합니다.' })
+  @MaxLength(72, { message: '비밀번호는 최대 72자까지 입력 가능합니다.' })
   @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&^#])[A-Za-z\d@$!%*?&^#]{8,}$/, {
     message: '비밀번호는 대문자, 소문자, 숫자, 특수문자(@$!%*?&^#)를 각각 1개 이상 포함해야 합니다.',
   })

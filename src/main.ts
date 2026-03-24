@@ -9,6 +9,7 @@ import { WinstonModule } from 'nest-winston';
 import { AppModule } from './app.module';
 import { envVariableKeys } from './common/env-variable-keys';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { createWinstonConfig } from './common/logger/winston.config';
 
@@ -43,8 +44,8 @@ async function bootstrap() {
         credentials: true,
     });
 
-    // 전역 예외 필터
-    app.useGlobalFilters(new HttpExceptionFilter());
+    // 전역 예외 필터 (AllExceptions가 먼저, HttpException이 더 구체적으로 처리)
+    app.useGlobalFilters(new AllExceptionsFilter(), new HttpExceptionFilter());
 
     // 전역 응답 인터셉터
     app.useGlobalInterceptors(new TransformInterceptor());
