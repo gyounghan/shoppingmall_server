@@ -7,6 +7,7 @@ import { seedBrands } from '../brands/brands.seed';
 import { seedCategories } from '../categories/categories.seed';
 import { seedProducts } from '../products/products.seed';
 import { seedSimulatorSets } from '../simulator/simulator.seed';
+import { seedLectures } from '../lectures/lectures.seed';
 import { Category } from '../categories/entities/category.entity';
 import { Brand } from '../brands/entities/brand.entity';
 
@@ -48,7 +49,11 @@ async function bootstrap() {
     console.log('\n[4/5] 시뮬레이터 시드...');
     await seedSimulatorSets(dataSource, admin.id);
 
-    console.log('\n[5/5] 완료');
+    // 6. 강의
+    console.log('\n[5/5] 강의 시드...');
+    await seedLectures(dataSource);
+
+    console.log('\n[6/6] 완료');
     console.log('\n===== 시드 데이터 생성 완료 =====\n');
   } catch (error) {
     console.error('시드 데이터 생성 중 오류 발생:', error);
