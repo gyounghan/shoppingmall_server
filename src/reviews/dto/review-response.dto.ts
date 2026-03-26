@@ -5,8 +5,8 @@ class ReviewReplyResponseDto {
   @ApiProperty({ description: '답글 ID' })
   id: string;
 
-  @ApiProperty({ description: '관리자 ID' })
-  adminId: string;
+  @ApiPropertyOptional({ description: '관리자 ID', nullable: true })
+  adminId: string | null;
 
   @ApiProperty({ description: '답글 내용' })
   content: string;

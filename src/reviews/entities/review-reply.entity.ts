@@ -23,12 +23,12 @@ export class ReviewReply {
   @Column({ type: 'varchar', length: 50 })
   reviewId: string;
 
-  @Column({ type: 'varchar', length: 50 })
-  adminId: string;
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  adminId: string | null;
 
   @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'adminId' })
-  admin: User;
+  admin: User | null;
 
   @Column({ type: 'text' })
   content: string;
