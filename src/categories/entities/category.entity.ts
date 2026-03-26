@@ -7,7 +7,6 @@ import {
   ManyToOne,
   OneToMany,
   JoinColumn,
-  Index,
 } from 'typeorm';
 
 @Entity('categories')
@@ -21,7 +20,6 @@ export class Category {
   @Column({ type: 'text', nullable: true })
   description: string | null;
 
-  @Index({ unique: true, sparse: true })
   @Column({ type: 'varchar', length: 100, nullable: true, unique: true })
   slug: string | null;
 
