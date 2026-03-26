@@ -39,7 +39,7 @@ export class SimulatorSetItem {
   @Column({ type: 'varchar', length: 50 })
   categoryId: string;
 
-  @ManyToOne(() => Category, { onDelete: 'SET NULL', nullable: true, eager: false })
+  @ManyToOne(() => Category, { eager: false })
   @JoinColumn({ name: 'categoryId' })
   category: Category;
 
