@@ -51,6 +51,8 @@ import { Faq } from './faqs/entities/faq.entity';
 import { FaqsModule } from './faqs/faqs.module';
 import { Notice } from './notices/entities/notice.entity';
 import { NoticesModule } from './notices/notices.module';
+import { SiteVisit } from './stats/entities/site-visit.entity';
+import { StatsModule } from './stats/stats.module';
 import { HttpLoggingMiddleware } from './common/middleware/http-logging.middleware';
 
 @Module({
@@ -115,6 +117,7 @@ import { HttpLoggingMiddleware } from './common/middleware/http-logging.middlewa
           Lecture,
           Faq,
           Notice,
+          SiteVisit,
         ],
         synchronize: configService.get<string>(envVariableKeys.nodeEnv) !== 'production',
         logging: true,
@@ -144,6 +147,7 @@ import { HttpLoggingMiddleware } from './common/middleware/http-logging.middlewa
     LecturesModule,
     FaqsModule,
     NoticesModule,
+    StatsModule,
   ],
   controllers: [AppController],
   providers: [

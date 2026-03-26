@@ -13,7 +13,12 @@ import { User } from '../../auth/entities/user.entity';
 export enum OrderStatus {
   PENDING = 'PENDING',
   PAID = 'PAID',
+  CONFIRMED = 'CONFIRMED',
+  SHIPPING = 'SHIPPING',
+  DELIVERED = 'DELIVERED',
   CANCELLED = 'CANCELLED',
+  REFUNDING = 'REFUNDING',
+  REFUNDED = 'REFUNDED',
 }
 
 @Entity('orders')

@@ -52,4 +52,12 @@ export class ConsultingService {
     const saved = await this.consultingRepository.save(request);
     return new ConsultingRequestResponseDto(saved);
   }
+
+  async updateStatus(id: string, status: string): Promise<ConsultingRequestResponseDto> {
+    const request = await this.consultingRepository.findById(id);
+    if (!request) throw new NotFoundException('상담 요청을 찾을 수 없습니다.');
+    request.status = status as ConsultingRequestStatus;
+    const saved = await this.consultingRepository.save(request);
+    return new ConsultingRequestResponseDto(saved);
+  }
 }

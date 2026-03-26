@@ -147,4 +147,45 @@ export class ProductsController {
   async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
     return this.productsService.remove(id);
   }
+
+  // ─── 장비 연결 관계 (A↔B) ──────────────────────────────────────────────
+
+  @Get(':id/recommendations')
+  @ApiOperation({ summary: '장비 연결 목록 조회' })
+  @ApiParam({ name: 'id', description: '상품 ID' })
+  @ApiResponse({ status: 200, description: '연결 장비 목록' })
+  async getRecommendations(@Param('id') id: string) {
+    return this.productsService.getRecommendations(id);
+  }
+
+  @Post(':id/recommendations')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '장비 연결 추가 (관리자)' })
+  @ApiParam({ name: 'id', description: '상품 ID' })
+  @ApiResponse({ status: 201, description: '연결 추가 성공' })
+  async addRecommendation(
+    @Param('id') id: string,
+    @Body() body: { recommendedProductId: string },
+  ) {
+    return this.productsService.addRecommendation(id, body.recommendedProductId);
+  }
+
+  @Delete(':id/recommendations/:recId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '장비 연결 삭제 (관리자)' })
+  @ApiParam({ name: 'id', description: '상품 ID' })
+  @ApiParam({ name: 'recId', description: '연결 ID' })
+  @ApiResponse({ status: 204, description: '연결 삭제 성공' })
+  async removeRecommendation(
+    @Param('id') id: string,
+    @Param('recId') recId: string,
+  ): Promise<void> {
+    return this.productsService.removeRecommendation(id, recId);
+  }
 }

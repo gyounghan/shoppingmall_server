@@ -30,6 +30,10 @@ export class ConsultingRepository {
     return this.consultingRequestRepo.findOne({ where: { id, userId } });
   }
 
+  findById(id: string): Promise<ConsultingRequest | null> {
+    return this.consultingRequestRepo.findOne({ where: { id } });
+  }
+
   findAll(query: QueryConsultingDto): Promise<[ConsultingRequest[], number]> {
     const { page = 1, take = 20, status } = query;
     const where: Partial<ConsultingRequest> = {};

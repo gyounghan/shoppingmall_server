@@ -74,4 +74,19 @@ export class ConsultingController {
   ): Promise<ConsultingRequestResponseDto> {
     return this.consultingService.update(id, req.user.id, updateDto);
   }
+
+  @Patch(':id/status')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: '상담 상태 변경 (관리자)' })
+  @ApiResponse({ status: 200, description: '상태 변경 성공', type: ConsultingRequestResponseDto })
+  @ApiResponse({ status: 401, description: '인증 필요' })
+  @ApiResponse({ status: 403, description: '권한 없음 (관리자만)' })
+  @ApiResponse({ status: 404, description: '요청 없음' })
+  async updateStatus(
+    @Param('id') id: string,
+    @Body() body: { status: string },
+  ): Promise<ConsultingRequestResponseDto> {
+    return this.consultingService.updateStatus(id, body.status);
+  }
 }

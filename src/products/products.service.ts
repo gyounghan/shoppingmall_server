@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { QueryProductDto, SortField } from './dto/query-product.dto';
@@ -8,10 +10,15 @@ import {
   ProductDetailResponseDto,
 } from './dto/product-response.dto';
 import { ProductsRepository } from './repositories/products.repository';
+import { ProductRecommendation } from './entities/product-recommendation.entity';
 
 @Injectable()
 export class ProductsService {
-  constructor(private readonly productsRepository: ProductsRepository) {}
+  constructor(
+    private readonly productsRepository: ProductsRepository,
+    @InjectRepository(ProductRecommendation)
+    private readonly recRepo: Repository<ProductRecommendation>,
+  ) {}
 
   async create(createProductDto: CreateProductDto): Promise<ProductResponseDto> {
     const product = this.productsRepository.create({
@@ -121,5 +128,59 @@ export class ProductsService {
     );
 
     return new PaginatedProductResponseDto(products, total, page, take);
+  }
+
+  async getRecommendations(productId: string) {
+    const recs = await this.recRepo.find({
+      where: { productId, isActive: true },
+      relations: ['recommendedProduct'],
+      order: { order: 'ASC' },
+    });
+    return recs.map((r) => ({
+      id: r.id,
+      productId: r.productId,
+      recommendedProductId: r.recommendedProductId,
+      order: r.order,
+      product: r.recommendedProduct
+        ? new ProductResponseDto(r.recommendedProduct)
+        : null,
+    }));
+  }
+
+  async addRecommendation(productId: string, recommendedProductId: string) {
+    // 양방향 연결
+    const existing = await this.recRepo.findOne({
+      where: { productId, recommendedProductId },
+    });
+    if (existing) {
+      existing.isActive = true;
+      return this.recRepo.save(existing);
+    }
+    const rec = this.recRepo.create({ productId, recommendedProductId });
+    const reverseExisting = await this.recRepo.findOne({
+      where: { productId: recommendedProductId, recommendedProductId: productId },
+    });
+    if (!reverseExisting) {
+      const reverse = this.recRepo.create({
+        productId: recommendedProductId,
+        recommendedProductId: productId,
+      });
+      await this.recRepo.save(reverse);
+    } else {
+      reverseExisting.isActive = true;
+      await this.recRepo.save(reverseExisting);
+    }
+    return this.recRepo.save(rec);
+  }
+
+  async removeRecommendation(productId: string, recId: string): Promise<void> {
+    const rec = await this.recRepo.findOne({ where: { id: recId, productId } });
+    if (!rec) return;
+    // 양방향 삭제
+    await this.recRepo.delete({
+      productId: rec.recommendedProductId,
+      recommendedProductId: productId,
+    });
+    await this.recRepo.delete(recId);
   }
 }
