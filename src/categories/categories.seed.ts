@@ -25,6 +25,27 @@ const mainCategories: CategorySeedItem[] = [
   { name: '자이로 안정기', description: '선박 자이로스코프 안정기', parentName: null },
 ];
 
+/**
+ * 카테고리 이름 → slug 매핑
+ * 프론트엔드 EQUIPMENT_POSITIONS의 id 값과 일치시켜 UUID 하드코딩 제거
+ */
+const CATEGORY_SLUG_MAP: Record<string, string> = {
+  // 메인 카테고리
+  'GPS플로터 어군탐지기': 'gps-plotter',
+  '레이더': 'radar',
+  '트롤링모터': 'trolling-motor',
+  '무선/통신장비': 'vhf-radio',
+  '항해 안전장비': 'safety',
+  '항해 조타장비': 'autopilot',
+  '해상용 안테나/헤딩센서': 'antenna',
+  '선박용 인산철배터리': 'battery',
+  '선박용 전기관련 제품': 'electrical',
+  '부품 및 액세서리': 'accessories',
+  '자이로 안정기': 'gyro-stabilizer',
+  // 서브 카테고리 (시뮬레이터 슬롯으로 사용)
+  '일반어탐용 송수파기 및 수온센서': 'transducer',
+};
+
 const subCategories: CategorySeedItem[] = [
   // GPS플로터 어군탐지기 하위
   { name: '휴대용 GPS', description: '휴대용 GPS 플로터', parentName: 'GPS플로터 어군탐지기' },
@@ -123,6 +144,17 @@ export async function seedCategories(dataSource: DataSource) {
       } else {
         console.log(`- [디테일] 카테고리 이미 존재: ${data.name}`);
       }
+    }
+  }
+
+  // 3. slug 설정 (이름 기반으로 매핑, UUID 하드코딩 제거 목적)
+  const allCategoriesForSlug = await repo.find();
+  for (const cat of allCategoriesForSlug) {
+    const slug = CATEGORY_SLUG_MAP[cat.name];
+    if (slug && cat.slug !== slug) {
+      cat.slug = slug;
+      await repo.save(cat);
+      console.log(`✓ [slug] ${cat.name} → ${slug}`);
     }
   }
 }

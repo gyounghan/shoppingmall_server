@@ -11,6 +11,9 @@ export class CategoryResponseDto {
   @ApiProperty({ description: '카테고리 설명', nullable: true })
   description: string | null;
 
+  @ApiProperty({ description: 'URL 슬러그 (프론트 UUID 하드코딩 제거용)', nullable: true, example: 'gps-plotter' })
+  slug: string | null;
+
   @ApiProperty({ description: '활성화 여부' })
   isActive: boolean;
 
@@ -24,6 +27,7 @@ export class CategoryResponseDto {
     this.id = category.id;
     this.name = category.name;
     this.description = category.description;
+    this.slug = category.slug ?? null;
     this.isActive = category.isActive;
     this.createdAt = category.createdAt;
     this.updatedAt = category.updatedAt;

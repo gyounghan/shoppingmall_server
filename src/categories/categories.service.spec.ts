@@ -14,6 +14,7 @@ describe('CategoriesService', () => {
     id: 'cat-123',
     name: '피시 finder',
     description: '물고기 탐지기',
+    slug: null,
     parentId: null,
     parent: null,
     children: [],
