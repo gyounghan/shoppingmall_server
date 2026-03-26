@@ -26,4 +26,8 @@ export class UsabilityServiceRepository {
       order: { createdAt: 'DESC' },
     });
   }
+
+  findOneByIdAndUser(id: string, userId: string): Promise<UsabilityServiceRequest | null> {
+    return this.usabilityServiceRequestRepo.findOne({ where: { id, userId } });
+  }
 }

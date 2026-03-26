@@ -4,6 +4,8 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Param,
+  Patch,
   Post,
   Request,
   UseGuards,
@@ -12,6 +14,7 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagg
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UsabilityServiceService } from './usability-service.service';
 import { CreateUsabilityServiceRequestDto } from './dto/create-usability-service-request.dto';
+import { UpdateUsabilityServiceRequestDto } from './dto/update-usability-service-request.dto';
 import { UsabilityServiceRequestResponseDto } from './dto/usability-service-request-response.dto';
 
 @ApiTags('사용성 서비스')
@@ -39,5 +42,19 @@ export class UsabilityServiceController {
   @ApiResponse({ status: 401, description: '인증 필요' })
   async findMine(@Request() req): Promise<UsabilityServiceRequestResponseDto[]> {
     return this.usabilityServiceService.findMine(req.user.id);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: '서비스 요청 수정 (PENDING 상태만 가능)' })
+  @ApiResponse({ status: 200, description: '수정 성공', type: UsabilityServiceRequestResponseDto })
+  @ApiResponse({ status: 401, description: '인증 필요' })
+  @ApiResponse({ status: 403, description: '수정 불가 상태' })
+  @ApiResponse({ status: 404, description: '요청 없음' })
+  async update(
+    @Param('id') id: string,
+    @Request() req,
+    @Body() updateDto: UpdateUsabilityServiceRequestDto,
+  ): Promise<UsabilityServiceRequestResponseDto> {
+    return this.usabilityServiceService.update(id, req.user.id, updateDto);
   }
 }
