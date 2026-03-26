@@ -7,10 +7,11 @@ import { InquiriesRepository } from './repositories/inquiries.repository';
 import { InquiriesService } from './inquiries.service';
 import { InquiriesController } from './inquiries.controller';
 import { MyInquiriesController } from './my-inquiries.controller';
+import { AllInquiriesController } from './all-inquiries.controller';
 
 @Module({
   imports: [TypeOrmModule.forFeature([ProductInquiry, ProductInquiryAnswer, Product])],
   providers: [InquiriesService, InquiriesRepository],
-  controllers: [InquiriesController, MyInquiriesController],
+  controllers: [InquiriesController, MyInquiriesController, AllInquiriesController],
 })
 export class InquiriesModule {}

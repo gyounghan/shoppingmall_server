@@ -64,6 +64,16 @@ export class InquiriesService {
     return inquiries.map((i) => new InquiryResponseDto(i));
   }
 
+  async findAll(
+    keyword: string | undefined,
+    page: number,
+    take: number,
+  ): Promise<PaginatedResponseDto<InquiryResponseDto>> {
+    const [inquiries, total] = await this.inquiriesRepository.findAll(keyword, page, take);
+    const data = inquiries.map((i) => new InquiryResponseDto(i));
+    return new PaginatedResponseDto(data, total, page, take);
+  }
+
   async update(
     productId: string,
     inquiryId: string,

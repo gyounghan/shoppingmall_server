@@ -45,6 +45,22 @@ export class InquiriesRepository {
     });
   }
 
+  findAll(keyword: string | undefined, page: number, take: number): Promise<[ProductInquiry[], number]> {
+    const qb = this.inquiryRepo
+      .createQueryBuilder('i')
+      .leftJoinAndSelect('i.user', 'user')
+      .leftJoinAndSelect('i.answer', 'answer')
+      .orderBy('i.createdAt', 'DESC')
+      .skip((page - 1) * take)
+      .take(take);
+
+    if (keyword) {
+      qb.where('(i.title LIKE :kw OR i.content LIKE :kw)', { kw: `%${keyword}%` });
+    }
+
+    return qb.getManyAndCount();
+  }
+
   remove(inquiry: ProductInquiry): Promise<ProductInquiry> {
     return this.inquiryRepo.remove(inquiry);
   }

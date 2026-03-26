@@ -45,6 +45,10 @@ import { ProductInquiry } from './inquiries/entities/product-inquiry.entity';
 import { ProductInquiryAnswer } from './inquiries/entities/product-inquiry-answer.entity';
 import { FeaturedProduct } from './featured-products/entities/featured-product.entity';
 import { FeaturedProductsModule } from './featured-products/featured-products.module';
+import { Lecture } from './lectures/entities/lecture.entity';
+import { LecturesModule } from './lectures/lectures.module';
+import { Faq } from './faqs/entities/faq.entity';
+import { FaqsModule } from './faqs/faqs.module';
 import { HttpLoggingMiddleware } from './common/middleware/http-logging.middleware';
 
 @Module({
@@ -106,6 +110,8 @@ import { HttpLoggingMiddleware } from './common/middleware/http-logging.middlewa
           ProductInquiry,
           ProductInquiryAnswer,
           FeaturedProduct,
+          Lecture,
+          Faq,
         ],
         synchronize: configService.get<string>(envVariableKeys.nodeEnv) !== 'production',
         logging: true,
@@ -132,6 +138,8 @@ import { HttpLoggingMiddleware } from './common/middleware/http-logging.middlewa
     InquiriesModule,
     HealthModule,
     FeaturedProductsModule,
+    LecturesModule,
+    FaqsModule,
   ],
   controllers: [AppController],
   providers: [
