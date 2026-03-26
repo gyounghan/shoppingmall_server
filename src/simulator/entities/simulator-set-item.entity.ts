@@ -11,6 +11,7 @@ import {
 } from 'typeorm';
 import { SimulatorSet } from './simulator-set.entity';
 import { Product } from '../../products/entities/product.entity';
+import { Category } from '../../categories/entities/category.entity';
 
 @Entity('simulator_set_items')
 @Unique(['simulatorSetId', 'categoryId'])
@@ -37,6 +38,10 @@ export class SimulatorSetItem {
   @Index()
   @Column({ type: 'varchar', length: 50 })
   categoryId: string;
+
+  @ManyToOne(() => Category, { onDelete: 'SET NULL', nullable: true, eager: false })
+  @JoinColumn({ name: 'categoryId' })
+  category: Category;
 
   @CreateDateColumn()
   createdAt: Date;

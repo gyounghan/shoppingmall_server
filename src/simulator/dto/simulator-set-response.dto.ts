@@ -33,6 +33,7 @@ export class SimulatorSetResponseDto {
     productId: string;
     productName: string | null;
     categoryId: string;
+    categoryName: string | null;
   }[];
 
   @ApiProperty({ description: '생성일' })
@@ -55,6 +56,7 @@ export class SimulatorSetResponseDto {
       productId: item.productId,
       productName: item.product?.name ?? null,
       categoryId: item.categoryId,
+      categoryName: item.category?.name ?? null,
     }));
     this.createdAt = simulatorSet.createdAt;
     this.updatedAt = simulatorSet.updatedAt;

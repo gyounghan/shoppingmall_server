@@ -46,7 +46,7 @@ export class SimulatorRepository {
   findItemsBySetId(simulatorSetId: string): Promise<SimulatorSetItem[]> {
     return this.simulatorSetItemRepo.find({
       where: { simulatorSetId },
-      relations: ['product'],
+      relations: ['product', 'category'],
     });
   }
 
