@@ -1,18 +1,34 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SimulatorSet } from '../entities/simulator-set.entity';
 import { SimulatorSetItem } from '../entities/simulator-set-item.entity';
 
 export class SimulatorSetResponseDto {
+  @ApiProperty({ description: '시뮬레이터 세트 ID' })
   id: string;
+
+  @ApiPropertyOptional({ description: '사용자 ID' })
   userId?: string;
+
+  @ApiProperty({ description: '세트명', example: '바다낚시 입문 세트' })
   name: string;
+
+  @ApiProperty({ description: '세트 설명', nullable: true })
   description: string | null;
+
+  @ApiProperty({ description: '활성화 여부' })
   isActive: boolean;
+
+  @ApiProperty({ description: '세트 구성 상품 목록' })
   items: {
     id: string;
     productId: string;
     categoryId: string;
   }[];
+
+  @ApiProperty({ description: '생성일' })
   createdAt: Date;
+
+  @ApiProperty({ description: '수정일' })
   updatedAt: Date;
 
   constructor(simulatorSet: SimulatorSet, items: SimulatorSetItem[]) {
@@ -32,10 +48,19 @@ export class SimulatorSetResponseDto {
 }
 
 export class PaginatedSimulatorSetResponseDto {
+  @ApiProperty({ description: '시뮬레이터 세트 목록', type: [SimulatorSetResponseDto] })
   data: SimulatorSetResponseDto[];
+
+  @ApiProperty({ description: '전체 세트 수', example: 10 })
   total: number;
+
+  @ApiProperty({ description: '현재 페이지', example: 1 })
   page: number;
+
+  @ApiProperty({ description: '페이지당 항목 수', example: 20 })
   take: number;
+
+  @ApiProperty({ description: '전체 페이지 수', example: 1 })
   totalPages: number;
 
   constructor(

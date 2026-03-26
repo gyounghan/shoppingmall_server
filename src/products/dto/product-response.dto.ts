@@ -1,3 +1,4 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Product, ProductTag } from '../entities/product.entity';
 import { ProductImage } from '../entities/product-image.entity';
 import { ProductOption } from '../entities/product-option.entity';
@@ -5,23 +6,58 @@ import { ProductCompatibility } from '../entities/product-compatibility.entity';
 import { ProductRecommendation } from '../entities/product-recommendation.entity';
 
 export class ProductResponseDto {
+  @ApiProperty({ description: '상품 ID' })
   id: string;
+
+  @ApiProperty({ description: '상품명', example: '바다낚시 릴 3000번' })
   name: string;
+
+  @ApiProperty({ description: '상품 설명', nullable: true })
   description: string | null;
+
+  @ApiProperty({ description: 'HTML 상세 설명', nullable: true })
   htmlDescription: string | null;
+
+  @ApiProperty({ description: '가격', example: 89000 })
   price: number;
+
+  @ApiProperty({ description: '이미지 URL', nullable: true })
   image: string | null;
+
+  @ApiProperty({ description: '상품 태그', enum: ProductTag, nullable: true })
   tag: ProductTag | null;
+
+  @ApiProperty({ description: '브랜드 ID' })
   brandId: string;
+
+  @ApiProperty({ description: '카테고리 ID' })
   categoryId: string;
+
+  @ApiProperty({ description: '재고', example: 100 })
   stock: number;
+
+  @ApiProperty({ description: '할인율', example: 10 })
   discountRate: number;
+
+  @ApiProperty({ description: '평점', example: 4.5 })
   rating: number;
+
+  @ApiProperty({ description: '리뷰 수', example: 0 })
   reviewCount: number;
+
+  @ApiProperty({ description: '조회 수', example: 0 })
   viewCount: number;
+
+  @ApiProperty({ description: '판매 수', example: 0 })
   salesCount: number;
+
+  @ApiProperty({ description: '활성화 여부', example: true })
   isActive: boolean;
+
+  @ApiProperty({ description: '생성일' })
   createdAt: Date;
+
+  @ApiProperty({ description: '수정일' })
   updatedAt: Date;
 
   constructor(product: Product) {
@@ -47,12 +83,15 @@ export class ProductResponseDto {
 }
 
 export class ProductDetailResponseDto extends ProductResponseDto {
+  @ApiProperty({ description: '상품 이미지 목록', type: 'array', items: { type: 'object' } })
   images: {
     id: string;
     url: string;
     alt?: string;
     order: number;
   }[];
+
+  @ApiProperty({ description: '상품 옵션 목록', type: 'array', items: { type: 'object' } })
   options: {
     id: string;
     name: string;
@@ -60,11 +99,15 @@ export class ProductDetailResponseDto extends ProductResponseDto {
     stock: number;
     order: number;
   }[];
+
+  @ApiProperty({ description: '호환 상품 목록', type: 'array', items: { type: 'object' } })
   compatibilityProducts: {
     id: string;
     product: ProductResponseDto;
     order: number;
   }[];
+
+  @ApiProperty({ description: '추천 상품 목록', type: 'array', items: { type: 'object' } })
   recommendationProducts: {
     id: string;
     product: ProductResponseDto;
@@ -106,10 +149,19 @@ export class ProductDetailResponseDto extends ProductResponseDto {
 }
 
 export class PaginatedProductResponseDto {
+  @ApiProperty({ description: '상품 목록', type: [ProductResponseDto] })
   data: ProductResponseDto[];
+
+  @ApiProperty({ description: '전체 상품 수', example: 100 })
   total: number;
+
+  @ApiProperty({ description: '현재 페이지', example: 1 })
   page: number;
+
+  @ApiProperty({ description: '페이지당 항목 수', example: 20 })
   take: number;
+
+  @ApiProperty({ description: '전체 페이지 수', example: 5 })
   totalPages: number;
 
   constructor(
@@ -125,4 +177,3 @@ export class PaginatedProductResponseDto {
     this.totalPages = Math.ceil(total / take);
   }
 }
-
