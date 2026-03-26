@@ -1,7 +1,7 @@
 # 명장쇼핑몰 API 문서
 
-**버전**: 1.0  
-**최종 수정일**: 2025-03-05  
+**버전**: 2.1
+**최종 수정일**: 2026-03-26
 **대상**: 클라이언트 개발자
 
 ---
@@ -12,7 +12,8 @@
 
 | 항목 | 내용 |
 |------|------|
-| Base URL | `http://localhost:3000` (환경 변수 `PORT`로 변경 가능, 예: `PORT=3300`) |
+| Base URL | `http://localhost:3500` (환경 변수 `PORT`로 변경 가능) |
+| Swagger UI | `http://localhost:3500/api-docs` (개발 환경에서만 노출) |
 | 인코딩 | UTF-8 |
 | Content-Type | `application/json` |
 | 인증 방식 | JWT 액세스 토큰 (Bearer) + 리프레시 토큰 |
@@ -1173,8 +1174,8 @@ Authorization: Bearer <token>
   "title": "제목",
   "content": "내용",
   "status": "PENDING",
-  "createdAt": "2025-03-05T00:00:00.000Z",
-  "updatedAt": "2025-03-05T00:00:00.000Z"
+  "createdAt": "2026-03-26T00:00:00.000Z",
+  "updatedAt": "2026-03-26T00:00:00.000Z"
 }
 ```
 
@@ -1187,8 +1188,55 @@ GET /consulting/me
 Authorization: Bearer <token>
 ```
 
-**Response** `200 OK`  
+**Response** `200 OK`
 (컨설팅 객체 배열)
+
+---
+
+### 10.4 전체 컨설팅 목록 조회 (관리자)
+
+```
+GET /consulting
+Authorization: Bearer <adminToken>
+```
+
+> 관리자(`role: admin`) 계정만 접근 가능. 일반 사용자 요청 시 `403 Forbidden`.
+
+**Query Parameters**
+
+| 파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| page | number | X | 페이지 번호 (기본: 1) |
+| take | number | X | 페이지당 항목 수 (기본: 20, 최대: 100) |
+| status | ConsultingRequestStatus | X | 상태 필터 (PENDING, IN_PROGRESS, COMPLETED, CANCELLED) |
+
+**Response** `200 OK`
+
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "userId": "uuid",
+      "title": "제목",
+      "content": "내용",
+      "status": "PENDING",
+      "createdAt": "2026-03-26T00:00:00.000Z",
+      "updatedAt": "2026-03-26T00:00:00.000Z"
+    }
+  ],
+  "total": 42,
+  "page": 1,
+  "take": 20
+}
+```
+
+**호출 예시**
+
+```
+GET /consulting?page=1&take=20
+GET /consulting?status=PENDING&page=1&take=10
+```
 
 ---
 
@@ -1260,7 +1308,7 @@ Authorization: Bearer <token>
 
 | 값 | 설명 |
 |----|------|
-| PENDING | 대기 |
+| PENDING | 대기 (결제 전) |
 | PAID | 결제 완료 |
 | CANCELLED | 취소 |
 
@@ -1274,7 +1322,103 @@ Authorization: Bearer <token>
 
 ---
 
-### 12.3 회원 주문 생성 (인증 필요)
+### 12.3 전체 주문 목록 조회 (관리자)
+
+```
+GET /orders
+Authorization: Bearer <adminToken>
+```
+
+> 관리자(`role: admin`) 계정만 접근 가능. 일반 사용자 요청 시 `403 Forbidden`.
+
+**Query Parameters**
+
+| 파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| page | number | X | 페이지 번호 (기본: 1) |
+| take | number | X | 페이지당 항목 수 (기본: 20, 최대: 100) |
+| status | OrderStatus | X | 상태 필터 (PENDING, PAID, CANCELLED) |
+| userId | string | X | 특정 회원의 주문만 필터 |
+
+**Response** `200 OK`
+
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "userId": "uuid",
+      "totalAmount": 598000,
+      "status": "PENDING",
+      "note": null,
+      "items": [...],
+      "payment": {
+        "id": "uuid",
+        "paymentMethod": "CARD",
+        "amount": 598000,
+        "status": "PENDING"
+      },
+      "createdAt": "2026-03-26T00:00:00.000Z",
+      "updatedAt": "2026-03-26T00:00:00.000Z"
+    }
+  ],
+  "total": 150,
+  "page": 1,
+  "take": 20
+}
+```
+
+**호출 예시**
+
+```
+GET /orders?page=1&take=20
+GET /orders?status=PAID&page=1&take=10
+GET /orders?userId=uuid&page=1
+```
+
+---
+
+### 12.4 주문 상태 변경 (관리자)
+
+```
+PATCH /orders/:id/status
+Authorization: Bearer <adminToken>
+```
+
+> 관리자(`role: admin`) 계정만 접근 가능.
+
+**Path Parameters**
+
+| 파라미터 | 설명 |
+|----------|------|
+| id | 주문 UUID |
+
+**Request Body**
+
+```json
+{
+  "status": "PAID"
+}
+```
+
+| 필드 | 타입 | 필수 | 제약 |
+|------|------|------|------|
+| status | OrderStatus | O | PENDING, PAID, CANCELLED |
+
+**Response** `200 OK`
+(주문 상세 객체, 12.6 회원 주문 생성 응답과 동일 구조)
+
+**에러**
+
+| 코드 | 설명 |
+|------|------|
+| 401 | 인증 필요 |
+| 403 | 관리자만 가능 |
+| 404 | 주문을 찾을 수 없음 |
+
+---
+
+### 12.6 회원 주문 생성 (인증 필요)
 
 ```
 POST /orders
@@ -1337,7 +1481,7 @@ Authorization: Bearer <accessToken>
 
 ---
 
-### 12.4 비회원 주문 생성 (인증 불필요)
+### 12.7 비회원 주문 생성 (인증 불필요)
 
 ```
 POST /orders/guest
@@ -1379,7 +1523,7 @@ POST /orders/guest
 
 ---
 
-### 12.5 비회원 주문 조회 (인증 불필요)
+### 12.8 비회원 주문 조회 (인증 불필요)
 
 ```
 GET /orders/guest/:orderId?email=guest@example.com
@@ -1396,7 +1540,7 @@ GET /orders/guest/:orderId?email=guest@example.com
 
 ---
 
-### 12.6 내 주문 목록 조회 (인증 필요)
+### 12.9 내 주문 목록 조회 (인증 필요)
 
 ```
 GET /orders/me
@@ -1432,7 +1576,18 @@ Authorization: Bearer <accessToken>
 }
 ```
 
-### 13.3 404 Not Found
+### 13.3 403 Forbidden (권한 없음)
+
+```json
+{
+  "statusCode": 403,
+  "message": "Forbidden resource"
+}
+```
+
+> 관리자 전용 엔드포인트에 일반 사용자가 접근할 때 반환됩니다.
+
+### 13.4 404 Not Found
 
 ```json
 {
@@ -1444,23 +1599,105 @@ Authorization: Bearer <accessToken>
 
 ---
 
-## 14. 요약: 인증 필요 API
+## 14. 전체 엔드포인트 요약
 
-| 메서드 | 경로 | 인증 |
-|--------|------|------|
-| POST | /auth/refresh | X (refreshToken body) |
-| GET | /auth/me | O |
-| PATCH | /auth/me | O |
-| POST | /auth/logout | O |
-| * | /cart/* | O |
-| * | /wishlist/* | O |
-| POST | /consulting | O |
-| GET | /consulting/me | O |
-| POST | /usability-services | O |
-| GET | /usability-services/me | O |
-| POST | /orders | O |
-| POST | /orders/guest | X |
-| GET | /orders/guest/:orderId | X (email 쿼리 필수) |
-| GET | /orders/me | O |
+### 인증 및 권한 범례
 
-나머지 엔드포인트는 인증 없이 호출 가능합니다.
+| 기호 | 설명 |
+|------|------|
+| O | JWT Bearer 토큰 필요 |
+| Admin | 관리자 계정 필요 (`role: admin`) |
+| X | 인증 불필요 |
+
+### 인증 (Auth)
+
+| 메서드 | 경로 | 인증 | 설명 |
+|--------|------|------|------|
+| POST | /auth/register | X | 회원가입 |
+| POST | /auth/login | X | 로그인 |
+| POST | /auth/refresh | X | 토큰 갱신 |
+| GET | /auth/me | O | 내 정보 조회 |
+| PATCH | /auth/me | O | 내 정보 수정 |
+| POST | /auth/logout | O | 로그아웃 |
+
+### 카테고리 / 브랜드 / 상품
+
+| 메서드 | 경로 | 인증 | 설명 |
+|--------|------|------|------|
+| GET | /categories | X | 카테고리 목록 |
+| GET | /categories/main | X | 메인 카테고리 목록 |
+| GET | /categories/:id | X | 카테고리 단건 |
+| POST | /categories | X | 카테고리 생성 |
+| PATCH | /categories/:id | X | 카테고리 수정 |
+| DELETE | /categories/:id | X | 카테고리 삭제 |
+| GET | /brands | X | 브랜드 목록 |
+| GET | /brands/:idOrSlug | X | 브랜드 단건 |
+| POST | /brands | X | 브랜드 생성 |
+| PATCH | /brands/:idOrSlug | X | 브랜드 수정 |
+| DELETE | /brands/:idOrSlug | X | 브랜드 삭제 |
+| GET | /products | X | 상품 목록 |
+| GET | /products/top | X | 인기 상품 |
+| GET | /products/brand/:brandId | X | 브랜드별 상품 |
+| GET | /products/category/:categoryId | X | 카테고리별 상품 |
+| GET | /products/main-category/:mainCategoryId | X | 메인 카테고리별 상품 |
+| GET | /products/:id | X | 상품 상세 |
+| POST | /products | X | 상품 생성 |
+| PATCH | /products/:id | X | 상품 수정 |
+| DELETE | /products/:id | X | 상품 삭제 |
+
+### 장바구니 / 위시리스트
+
+| 메서드 | 경로 | 인증 | 설명 |
+|--------|------|------|------|
+| GET | /cart | O | 장바구니 조회 |
+| POST | /cart | O | 장바구니 추가 |
+| PATCH | /cart/:itemId | O | 수량 수정 |
+| DELETE | /cart/:itemId | O | 항목 삭제 |
+| DELETE | /cart | O | 장바구니 비우기 |
+| GET | /wishlist | O | 위시리스트 조회 |
+| POST | /wishlist | O | 위시리스트 추가 |
+| DELETE | /wishlist/:itemId | O | 항목 삭제 (itemId) |
+| DELETE | /wishlist/product/:productId | O | 항목 삭제 (productId) |
+
+### 시뮬레이터
+
+| 메서드 | 경로 | 인증 | 설명 |
+|--------|------|------|------|
+| GET | /simulator/sets | X | 세트 목록 |
+| GET | /simulator/sets/:id | X | 세트 단건 |
+| POST | /simulator/sets | X | 세트 생성 |
+| PATCH | /simulator/sets/:id | X | 세트 수정 |
+| DELETE | /simulator/sets/:id | X | 세트 삭제 |
+
+### 컨설팅
+
+| 메서드 | 경로 | 인증 | 설명 |
+|--------|------|------|------|
+| GET | /consulting | Admin | 전체 목록 조회 (관리자) |
+| POST | /consulting | O | 상담 신청 |
+| GET | /consulting/me | O | 내 상담 목록 |
+
+### 사용성 서비스
+
+| 메서드 | 경로 | 인증 | 설명 |
+|--------|------|------|------|
+| POST | /usability-services | O | 서비스 신청 |
+| GET | /usability-services/me | O | 내 신청 목록 |
+
+### 주문
+
+| 메서드 | 경로 | 인증 | 설명 |
+|--------|------|------|------|
+| GET | /orders | Admin | 전체 주문 목록 (관리자) |
+| PATCH | /orders/:id/status | Admin | 주문 상태 변경 (관리자) |
+| POST | /orders | O | 회원 주문 생성 |
+| POST | /orders/guest | X | 비회원 주문 생성 |
+| GET | /orders/guest/:orderId | X | 비회원 주문 조회 (email 필수) |
+| GET | /orders/me | O | 내 주문 목록 |
+
+### 기타
+
+| 메서드 | 경로 | 인증 | 설명 |
+|--------|------|------|------|
+| GET | / | X | 헬스체크 |
+| GET | /health | X | 헬스체크 |
