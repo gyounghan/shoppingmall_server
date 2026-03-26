@@ -7,6 +7,7 @@ import {
   SimulatorSetResponseDto,
 } from './dto/simulator-set-response.dto';
 import { SimulatorRepository } from './repositories/simulator.repository';
+import { SimulatorType } from './entities/simulator-set.entity';
 import { UserRole } from '../auth/entities/user.entity';
 
 @Injectable()
@@ -98,6 +99,17 @@ export class SimulatorService {
 
     const items = await this.simulatorRepository.findItemsBySetId(id);
     return new SimulatorSetResponseDto(updatedSet, items);
+  }
+
+  async findPresets(type?: SimulatorType): Promise<SimulatorSetResponseDto[]> {
+    const sets = await this.simulatorRepository.findAdminPresets(type);
+
+    return Promise.all(
+      sets.map(async (set) => {
+        const items = await this.simulatorRepository.findItemsBySetId(set.id);
+        return new SimulatorSetResponseDto(set, items);
+      }),
+    );
   }
 
   async remove(userId: string, id: string): Promise<void> {

@@ -1017,7 +1017,50 @@ DELETE /wishlist/product/:productId
 
 ## 9. 시뮬레이터 세트 (Simulator Sets)
 
-> 모든 엔드포인트는 JWT 인증 필요 (`Authorization: Bearer <token>`)
+### 9.0 명장 추천 세트 조회 (공개 — 인증 불필요)
+
+```
+GET /simulator/presets
+```
+
+관리자가 등록한 어선용/레저용 명장세트를 인증 없이 조회합니다.
+
+**Query Parameters**
+
+| 파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| type | string | X | `fishing_vessel` \| `leisure` (생략 시 전체) |
+
+**Response** `200 OK`
+
+```json
+[
+  {
+    "id": "uuid",
+    "type": "fishing_vessel",
+    "name": "어선용 프리미엄",
+    "description": "[어선용] 최고급 사양...",
+    "isActive": true,
+    "items": [
+      { "id": "uuid", "productId": "uuid", "categoryId": "uuid" }
+    ],
+    "createdAt": "2025-03-05T00:00:00.000Z",
+    "updatedAt": "2025-03-05T00:00:00.000Z"
+  }
+]
+```
+
+**클라이언트 호출 예시:**
+
+```
+GET /simulator/presets?type=fishing_vessel   → 어선용 명장세트 3개
+GET /simulator/presets?type=leisure          → 레저용 명장세트 3개
+GET /simulator/presets                       → 전체 명장세트 6개
+```
+
+---
+
+> 아래 9.1~9.5는 내 세트 관리 API — JWT 인증 필요 (`Authorization: Bearer <token>`)
 
 ### 9.0 시뮬레이터 타입 (SimulatorType)
 

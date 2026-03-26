@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { SimulatorSet } from '../entities/simulator-set.entity';
+import { SimulatorSet, SimulatorType } from '../entities/simulator-set.entity';
 import { SimulatorSetItem } from '../entities/simulator-set-item.entity';
 import { QuerySimulatorSetDto } from '../dto/query-simulator-set.dto';
+import { UserRole } from '../../auth/entities/user.entity';
 
 @Injectable()
 export class SimulatorRepository {
@@ -50,6 +51,26 @@ export class SimulatorRepository {
     return this.simulatorSetItemRepo
       .delete({ simulatorSetId })
       .then(() => undefined);
+  }
+
+  /**
+   * 관리자가 등록한 공개 세트 조회 (인증 불필요)
+   * users 테이블 JOIN → role = 'admin' 인 유저의 세트만 반환
+   */
+  findAdminPresets(type?: SimulatorType): Promise<SimulatorSet[]> {
+    const qb = this.simulatorSetRepo
+      .createQueryBuilder('set')
+      .leftJoinAndSelect('set.user', 'user')
+      .where('user.role = :role', { role: UserRole.ADMIN })
+      .andWhere('set.isActive = true')
+      .orderBy('set.type', 'ASC')
+      .addOrderBy('set.createdAt', 'ASC');
+
+    if (type) {
+      qb.andWhere('set.type = :type', { type });
+    }
+
+    return qb.getMany();
   }
 
   findSetByIdAndUser(id: string, userId: string): Promise<SimulatorSet | null> {
