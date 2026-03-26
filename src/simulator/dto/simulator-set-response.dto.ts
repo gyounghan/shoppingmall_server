@@ -31,6 +31,7 @@ export class SimulatorSetResponseDto {
   items: {
     id: string;
     productId: string;
+    productName: string | null;
     categoryId: string;
   }[];
 
@@ -52,6 +53,7 @@ export class SimulatorSetResponseDto {
     this.items = items.map((item) => ({
       id: item.id,
       productId: item.productId,
+      productName: item.product?.name ?? null,
       categoryId: item.categoryId,
     }));
     this.createdAt = simulatorSet.createdAt;
