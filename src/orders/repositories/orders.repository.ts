@@ -91,4 +91,43 @@ export class OrdersRepository {
     await this.orderRepo.update(id, { status });
     return this.orderRepo.findOne({ where: { id } }) as Promise<Order>;
   }
+
+  async findPurchasedProductsByUser(
+    userId: string,
+    page: number,
+    take: number,
+  ): Promise<{ products: (Product & { purchasedAt: Date })[]; total: number }> {
+    // 중복 없이 구매한 제품 목록, 가장 최근 구매일 기준 정렬
+    const qb = this.productRepo
+      .createQueryBuilder('p')
+      .innerJoin('order_items', 'oi', 'oi.productId = p.id')
+      .innerJoin('orders', 'o', 'o.id = oi.orderId')
+      .where('o.userId = :userId', { userId })
+      .andWhere('o.status = :status', { status: OrderStatus.PAID })
+      .select([
+        'p.id AS id',
+        'p.name AS name',
+        'p.image AS image',
+        'p.price AS price',
+        'MAX(o.createdAt) AS purchasedAt',
+      ])
+      .groupBy('p.id')
+      .orderBy('purchasedAt', 'DESC');
+
+    const total = await qb.getCount();
+    const rows = await qb
+      .offset((page - 1) * take)
+      .limit(take)
+      .getRawMany();
+
+    const products = rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      image: row.image,
+      price: Number(row.price),
+      purchasedAt: row.purchasedAt,
+    })) as (Product & { purchasedAt: Date })[];
+
+    return { products, total };
+  }
 }

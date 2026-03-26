@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateOrderDto, CreateGuestOrderDto } from './dto/create-order.dto';
 import { OrderResponseDto } from './dto/order-response.dto';
+import { PurchasedProductResponseDto } from './dto/purchased-product-response.dto';
 import { QueryOrderDto } from './dto/query-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { PaginatedResponseDto } from '../common/dto/paginated-response.dto';
@@ -110,6 +111,15 @@ export class OrdersService {
     ]);
 
     return new OrderResponseDto(updated, items, payment as any);
+  }
+
+  async findPurchasedProducts(
+    userId: string,
+    page: number,
+    take: number,
+  ): Promise<PaginatedResponseDto<PurchasedProductResponseDto>> {
+    const { products, total } = await this.ordersRepository.findPurchasedProductsByUser(userId, page, take);
+    return new PaginatedResponseDto(products, total, page, take);
   }
 
   async findMine(userId: string): Promise<OrderResponseDto[]> {

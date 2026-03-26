@@ -20,6 +20,7 @@ import { UserRole } from '../auth/entities/user.entity';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto, CreateGuestOrderDto } from './dto/create-order.dto';
 import { OrderResponseDto } from './dto/order-response.dto';
+import { PurchasedProductResponseDto } from './dto/purchased-product-response.dto';
 import { QueryOrderDto } from './dto/query-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { PaginatedResponseDto } from '../common/dto/paginated-response.dto';
@@ -105,5 +106,23 @@ export class OrdersController {
   @ApiResponse({ status: 401, description: '인증 필요' })
   async findMine(@Request() req): Promise<OrderResponseDto[]> {
     return this.ordersService.findMine(req.user.id);
+  }
+
+  @Get('me/products')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '내가 구매한 제품 목록 조회 (결제 완료 주문 기준, 페이지네이션)' })
+  @ApiQuery({ name: 'page', required: false, description: '페이지 번호 (기본 1)' })
+  @ApiQuery({ name: 'take', required: false, description: '페이지 크기 (기본 5, 최대 20)' })
+  @ApiResponse({ status: 200, description: '구매 제품 목록', type: PurchasedProductResponseDto })
+  @ApiResponse({ status: 401, description: '인증 필요' })
+  async findPurchasedProducts(
+    @Request() req,
+    @Query('page') page = '1',
+    @Query('take') take = '5',
+  ): Promise<PaginatedResponseDto<PurchasedProductResponseDto>> {
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const takeNum = Math.min(20, Math.max(1, parseInt(take, 10) || 5));
+    return this.ordersService.findPurchasedProducts(req.user.id, pageNum, takeNum);
   }
 }
