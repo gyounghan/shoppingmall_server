@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { SimulatorSet, SimulatorType } from '../entities/simulator-set.entity';
+import { SimulatorSet, SimulatorPresetKey, SimulatorType } from '../entities/simulator-set.entity';
 import { SimulatorSetItem } from '../entities/simulator-set-item.entity';
 
 export class SimulatorSetResponseDto {
@@ -20,6 +20,9 @@ export class SimulatorSetResponseDto {
 
   @ApiProperty({ description: '세트 설명', nullable: true })
   description: string | null;
+
+  @ApiPropertyOptional({ description: '프리셋 키', enum: SimulatorPresetKey })
+  presetKey?: SimulatorPresetKey;
 
   @ApiProperty({ description: '활성화 여부' })
   isActive: boolean;
@@ -44,6 +47,7 @@ export class SimulatorSetResponseDto {
     this.type = simulatorSet.type;
     this.name = simulatorSet.name;
     this.description = simulatorSet.description;
+    this.presetKey = simulatorSet.presetKey;
     this.isActive = simulatorSet.isActive;
     this.items = items.map((item) => ({
       id: item.id,

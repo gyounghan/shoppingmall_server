@@ -15,6 +15,12 @@ export enum SimulatorType {
   LEISURE = 'leisure',
 }
 
+export enum SimulatorPresetKey {
+  PREMIUM = 'premium',
+  VALUE = 'value',
+  BUDGET = 'budget',
+}
+
 @Entity('simulator_sets')
 export class SimulatorSet {
   @PrimaryGeneratedColumn('uuid')
@@ -35,6 +41,13 @@ export class SimulatorSet {
     nullable: true,
   })
   type?: SimulatorType;
+
+  @Column({
+    type: 'enum',
+    enum: SimulatorPresetKey,
+    nullable: true,
+  })
+  presetKey?: SimulatorPresetKey;
 
   @Column({ type: 'varchar', length: 100 })
   name: string;

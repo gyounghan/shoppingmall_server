@@ -1,10 +1,11 @@
 import { DataSource } from 'typeorm';
-import { SimulatorSet, SimulatorType } from './entities/simulator-set.entity';
+import { SimulatorSet, SimulatorType, SimulatorPresetKey } from './entities/simulator-set.entity';
 import { SimulatorSetItem } from './entities/simulator-set-item.entity';
 import { Product } from '../products/entities/product.entity';
 
 interface SimulatorSetSeedDef {
   type: SimulatorType;
+  presetKey: SimulatorPresetKey;
   name: string;
   description: string;
   productNames: string[];
@@ -16,6 +17,7 @@ interface SimulatorSetSeedDef {
 const simulatorSetsSeedData: SimulatorSetSeedDef[] = [
   {
     type: SimulatorType.FISHING_VESSEL,
+    presetKey: SimulatorPresetKey.PREMIUM,
     name: '어선용 프리미엄',
     description: '[어선용] 최고급 사양. 최상위 라인업으로 완벽한 선박 장비 구성.',
     productNames: [
@@ -32,6 +34,7 @@ const simulatorSetsSeedData: SimulatorSetSeedDef[] = [
   },
   {
     type: SimulatorType.FISHING_VESSEL,
+    presetKey: SimulatorPresetKey.VALUE,
     name: '어선용 가심비',
     description: '[어선용] 감성과 품질의 균형. 중급 사양으로 만족스러운 구성.',
     productNames: [
@@ -48,6 +51,7 @@ const simulatorSetsSeedData: SimulatorSetSeedDef[] = [
   },
   {
     type: SimulatorType.FISHING_VESSEL,
+    presetKey: SimulatorPresetKey.BUDGET,
     name: '어선용 가성비',
     description: '[어선용] 실용적 구성. 합리적인 가격으로 기본 기능 충족.',
     productNames: [
@@ -69,6 +73,7 @@ const simulatorSetsSeedData: SimulatorSetSeedDef[] = [
   // ─── 레저용 ────────────────────────────────────────────────────────────
   {
     type: SimulatorType.LEISURE,
+    presetKey: SimulatorPresetKey.PREMIUM,
     name: '레저용 프리미엄',
     description: '[레저용] 최고급 사양. 레저 낚시를 위한 프리미엄 장비 구성.',
     productNames: [
@@ -82,6 +87,7 @@ const simulatorSetsSeedData: SimulatorSetSeedDef[] = [
   },
   {
     type: SimulatorType.LEISURE,
+    presetKey: SimulatorPresetKey.VALUE,
     name: '레저용 가심비',
     description: '[레저용] 감성과 실용의 균형. 레저 낚시를 즐기는 중급 장비 구성.',
     productNames: [
@@ -94,6 +100,7 @@ const simulatorSetsSeedData: SimulatorSetSeedDef[] = [
   },
   {
     type: SimulatorType.LEISURE,
+    presetKey: SimulatorPresetKey.BUDGET,
     name: '레저용 가성비',
     description: '[레저용] 합리적인 가격으로 레저 낚시 입문을 위한 기본 구성.',
     productNames: [
@@ -120,6 +127,7 @@ export async function seedSimulatorSets(dataSource: DataSource, adminId?: string
       set = setRepo.create({
         userId: adminId ?? undefined,
         type: def.type,
+        presetKey: def.presetKey,
         name: def.name,
         description: def.description,
         isActive: true,
@@ -127,7 +135,13 @@ export async function seedSimulatorSets(dataSource: DataSource, adminId?: string
       await setRepo.save(set);
       console.log(`✓ 시뮬레이터 세트 생성: ${def.name}`);
     } else {
-      console.log(`- 시뮬레이터 세트 이미 존재: ${def.name}`);
+      if (set.presetKey !== def.presetKey) {
+        set.presetKey = def.presetKey;
+        await setRepo.save(set);
+        console.log(`  ✓ presetKey 업데이트: ${def.name} → ${def.presetKey}`);
+      } else {
+        console.log(`- 시뮬레이터 세트 이미 존재: ${def.name}`);
+      }
     }
 
     for (const productName of def.productNames) {
