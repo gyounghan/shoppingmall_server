@@ -5,14 +5,20 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Query,
   Request,
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { ConsultingService } from './consulting.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { UserRole } from '../auth/entities/user.entity';
 import { CreateConsultingRequestDto } from './dto/create-consulting-request.dto';
 import { ConsultingRequestResponseDto } from './dto/consulting-request-response.dto';
+import { QueryConsultingDto } from './dto/query-consulting.dto';
+import { PaginatedResponseDto } from '../common/dto/paginated-response.dto';
 
 @ApiTags('상담')
 @ApiBearerAuth()
@@ -20,6 +26,17 @@ import { ConsultingRequestResponseDto } from './dto/consulting-request-response.
 @UseGuards(JwtAuthGuard)
 export class ConsultingController {
   constructor(private readonly consultingService: ConsultingService) {}
+
+  @Get()
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: '전체 상담 요청 목록 조회 (관리자)' })
+  @ApiResponse({ status: 200, description: '상담 요청 목록 반환' })
+  @ApiResponse({ status: 401, description: '인증 필요' })
+  @ApiResponse({ status: 403, description: '권한 없음 (관리자만)' })
+  async findAll(@Query() query: QueryConsultingDto): Promise<PaginatedResponseDto<ConsultingRequestResponseDto>> {
+    return this.consultingService.findAll(query);
+  }
 
   @Post()
   @HttpCode(HttpStatus.CREATED)

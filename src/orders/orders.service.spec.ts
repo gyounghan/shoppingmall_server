@@ -3,6 +3,9 @@ import { NotFoundException } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { OrdersRepository } from './repositories/orders.repository';
 import { CreateOrderDto, CreateGuestOrderDto } from './dto/create-order.dto';
+import { QueryOrderDto } from './dto/query-order.dto';
+import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
+import { OrderStatus } from './entities/order.entity';
 
 describe('OrdersService', () => {
   let service: OrdersService;
@@ -56,6 +59,9 @@ describe('OrdersService', () => {
     findOrdersByUser: jest.fn(),
     findItemsByOrderId: jest.fn(),
     findPaymentByOrderId: jest.fn(),
+    findAll: jest.fn(),
+    findById: jest.fn(),
+    updateStatus: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -166,6 +172,58 @@ describe('OrdersService', () => {
       await expect(
         service.findByGuestOrderId('order-123', 'wrong@test.com'),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('findAll (관리자)', () => {
+    it('전체 주문 목록을 페이지네이션으로 반환한다', async () => {
+      mockOrdersRepository.findAll.mockResolvedValue([[mockOrder], 1]);
+      mockOrdersRepository.findItemsByOrderId.mockResolvedValue([mockOrderItem]);
+      mockOrdersRepository.findPaymentByOrderId.mockResolvedValue(mockPayment);
+
+      const query: QueryOrderDto = { page: 1, take: 20 };
+      const result = await service.findAll(query);
+
+      expect(mockOrdersRepository.findAll).toHaveBeenCalledWith(query);
+      expect(result.data).toHaveLength(1);
+      expect(result.total).toBe(1);
+      expect(result.page).toBe(1);
+      expect(result.take).toBe(20);
+    });
+
+    it('status 필터로 조회할 수 있다', async () => {
+      const paidOrder = { ...mockOrder, status: OrderStatus.PAID };
+      mockOrdersRepository.findAll.mockResolvedValue([[paidOrder], 1]);
+      mockOrdersRepository.findItemsByOrderId.mockResolvedValue([mockOrderItem]);
+      mockOrdersRepository.findPaymentByOrderId.mockResolvedValue(mockPayment);
+
+      const query: QueryOrderDto = { page: 1, take: 20, status: OrderStatus.PAID };
+      const result = await service.findAll(query);
+
+      expect(result.data[0].status).toBe(OrderStatus.PAID);
+    });
+  });
+
+  describe('updateStatus (관리자)', () => {
+    it('주문 상태를 PAID로 변경한다', async () => {
+      const updatedOrder = { ...mockOrder, status: OrderStatus.PAID };
+      mockOrdersRepository.findById.mockResolvedValue(mockOrder);
+      mockOrdersRepository.updateStatus.mockResolvedValue(updatedOrder);
+      mockOrdersRepository.findItemsByOrderId.mockResolvedValue([mockOrderItem]);
+      mockOrdersRepository.findPaymentByOrderId.mockResolvedValue(mockPayment);
+
+      const dto: UpdateOrderStatusDto = { status: OrderStatus.PAID };
+      const result = await service.updateStatus('order-123', dto);
+
+      expect(mockOrdersRepository.updateStatus).toHaveBeenCalledWith('order-123', OrderStatus.PAID);
+      expect(result.status).toBe(OrderStatus.PAID);
+    });
+
+    it('존재하지 않는 주문 ID면 NotFoundException을 던진다', async () => {
+      mockOrdersRepository.findById.mockResolvedValue(null);
+
+      const dto: UpdateOrderStatusDto = { status: OrderStatus.PAID };
+      await expect(service.updateStatus('nonexistent', dto)).rejects.toThrow(NotFoundException);
     });
   });
 

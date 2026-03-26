@@ -1,6 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateOrderDto, CreateGuestOrderDto } from './dto/create-order.dto';
 import { OrderResponseDto } from './dto/order-response.dto';
+import { QueryOrderDto } from './dto/query-order.dto';
+import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
+import { PaginatedResponseDto } from '../common/dto/paginated-response.dto';
 import { OrdersRepository } from './repositories/orders.repository';
 
 @Injectable()
@@ -74,6 +77,39 @@ export class OrdersService {
     }
 
     return new OrderResponseDto(order, items, payment);
+  }
+
+  async findAll(query: QueryOrderDto): Promise<PaginatedResponseDto<OrderResponseDto>> {
+    const [orders, total] = await this.ordersRepository.findAll(query);
+    const page = query.page ?? 1;
+    const take = query.take ?? 20;
+
+    const data = await Promise.all(
+      orders.map(async (order) => {
+        const [items, payment] = await Promise.all([
+          this.ordersRepository.findItemsByOrderId(order.id),
+          this.ordersRepository.findPaymentByOrderId(order.id),
+        ]);
+        return new OrderResponseDto(order, items, payment as any);
+      }),
+    );
+
+    return new PaginatedResponseDto(data, total, page, take);
+  }
+
+  async updateStatus(id: string, dto: UpdateOrderStatusDto): Promise<OrderResponseDto> {
+    const order = await this.ordersRepository.findById(id);
+    if (!order) {
+      throw new NotFoundException(`주문을 찾을 수 없습니다. (ID: ${id})`);
+    }
+
+    const updated = await this.ordersRepository.updateStatus(id, dto.status);
+    const [items, payment] = await Promise.all([
+      this.ordersRepository.findItemsByOrderId(id),
+      this.ordersRepository.findPaymentByOrderId(id),
+    ]);
+
+    return new OrderResponseDto(updated, items, payment as any);
   }
 
   async findMine(userId: string): Promise<OrderResponseDto[]> {

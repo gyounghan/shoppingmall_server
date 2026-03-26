@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Repository } from 'typeorm';
-import { Order } from '../entities/order.entity';
+import { Order, OrderStatus } from '../entities/order.entity';
 import { OrderItem } from '../entities/order-item.entity';
 import { Payment } from '../../payments/entities/payment.entity';
 import { Product } from '../../products/entities/product.entity';
+import { QueryOrderDto } from '../dto/query-order.dto';
 
 @Injectable()
 export class OrdersRepository {
@@ -66,5 +67,28 @@ export class OrdersRepository {
 
   findPaymentByOrderId(orderId: string): Promise<Payment | null> {
     return this.paymentRepo.findOne({ where: { orderId } });
+  }
+
+  findAll(query: QueryOrderDto): Promise<[Order[], number]> {
+    const { page = 1, take = 20, status, userId } = query;
+    const where: Record<string, unknown> = {};
+    if (status) where['status'] = status;
+    if (userId) where['userId'] = userId;
+
+    return this.orderRepo.findAndCount({
+      where: where as any,
+      order: { createdAt: 'DESC' },
+      skip: (page - 1) * take,
+      take,
+    });
+  }
+
+  findById(id: string): Promise<Order | null> {
+    return this.orderRepo.findOne({ where: { id } });
+  }
+
+  async updateStatus(id: string, status: OrderStatus): Promise<Order> {
+    await this.orderRepo.update(id, { status });
+    return this.orderRepo.findOne({ where: { id } }) as Promise<Order>;
   }
 }
