@@ -40,6 +40,9 @@ import { HealthModule } from './health/health.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { Review } from './reviews/entities/review.entity';
 import { ReviewReply } from './reviews/entities/review-reply.entity';
+import { InquiriesModule } from './inquiries/inquiries.module';
+import { ProductInquiry } from './inquiries/entities/product-inquiry.entity';
+import { ProductInquiryAnswer } from './inquiries/entities/product-inquiry-answer.entity';
 import { HttpLoggingMiddleware } from './common/middleware/http-logging.middleware';
 
 @Module({
@@ -98,6 +101,8 @@ import { HttpLoggingMiddleware } from './common/middleware/http-logging.middlewa
           Payment,
           Review,
           ReviewReply,
+          ProductInquiry,
+          ProductInquiryAnswer,
         ],
         synchronize: configService.get<string>(envVariableKeys.nodeEnv) !== 'production',
         logging: true,
@@ -121,6 +126,7 @@ import { HttpLoggingMiddleware } from './common/middleware/http-logging.middlewa
     OrdersModule,
     PaymentsModule,
     ReviewsModule,
+    InquiriesModule,
     HealthModule,
   ],
   controllers: [AppController],
