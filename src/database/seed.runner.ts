@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../app.module';
 import { DataSource } from 'typeorm';
 import { getDataSourceToken } from '@nestjs/typeorm';
+import { seedAdmin } from '../auth/admin.seed';
 import { seedBrands } from '../brands/brands.seed';
 import { seedCategories } from '../categories/categories.seed';
 import { seedProducts } from '../products/products.seed';
@@ -20,12 +21,16 @@ async function bootstrap() {
   try {
     console.log('\n===== 시드 데이터 생성 시작 =====\n');
 
+    // 0. 관리자 계정 (admin / admin)
+    console.log('[0/5] 관리자 계정 시드...');
+    const admin = await seedAdmin(dataSource);
+
     // 1. 브랜드
-    console.log('[1/4] 브랜드 시드...');
+    console.log('\n[1/5] 브랜드 시드...');
     await seedBrands(dataSource);
 
     // 2. 카테고리
-    console.log('\n[2/4] 카테고리 시드...');
+    console.log('\n[2/5] 카테고리 시드...');
     await seedCategories(dataSource);
 
     // 3. 매핑 생성
@@ -36,13 +41,14 @@ async function bootstrap() {
     const brandSlugToId = new Map(brands.map((b) => [b.slug, b.id]));
 
     // 4. 상품
-    console.log('\n[3/4] 상품 시드...');
+    console.log('\n[3/5] 상품 시드...');
     await seedProducts(dataSource, categoryNameToId, brandSlugToId);
 
-    // 5. 시뮬레이터 세트 (프리미엄/가심비/가성비)
-    console.log('\n[4/4] 시뮬레이터 시드...');
-    await seedSimulatorSets(dataSource);
+    // 5. 시뮬레이터 세트 — 관리자 계정에 매핑
+    console.log('\n[4/5] 시뮬레이터 시드...');
+    await seedSimulatorSets(dataSource, admin.id);
 
+    console.log('\n[5/5] 완료');
     console.log('\n===== 시드 데이터 생성 완료 =====\n');
   } catch (error) {
     console.error('시드 데이터 생성 중 오류 발생:', error);

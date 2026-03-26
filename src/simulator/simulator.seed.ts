@@ -106,7 +106,7 @@ const simulatorSetsSeedData: SimulatorSetSeedDef[] = [
   },
 ];
 
-export async function seedSimulatorSets(dataSource: DataSource) {
+export async function seedSimulatorSets(dataSource: DataSource, adminId?: string) {
   const setRepo = dataSource.getRepository(SimulatorSet);
   const itemRepo = dataSource.getRepository(SimulatorSetItem);
   const productRepo = dataSource.getRepository(Product);
@@ -118,6 +118,7 @@ export async function seedSimulatorSets(dataSource: DataSource) {
     let set = await setRepo.findOne({ where: { name: def.name, type: def.type } });
     if (!set) {
       set = setRepo.create({
+        userId: adminId ?? undefined,
         type: def.type,
         name: def.name,
         description: def.description,
