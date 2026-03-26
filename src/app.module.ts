@@ -37,6 +37,9 @@ import { UsabilityServiceModule } from './usability-service/usability-service.mo
 import { OrdersModule } from './orders/orders.module';
 import { PaymentsModule } from './payments/payments.module';
 import { HealthModule } from './health/health.module';
+import { ReviewsModule } from './reviews/reviews.module';
+import { Review } from './reviews/entities/review.entity';
+import { ReviewReply } from './reviews/entities/review-reply.entity';
 import { HttpLoggingMiddleware } from './common/middleware/http-logging.middleware';
 
 @Module({
@@ -93,6 +96,8 @@ import { HttpLoggingMiddleware } from './common/middleware/http-logging.middlewa
           Order,
           OrderItem,
           Payment,
+          Review,
+          ReviewReply,
         ],
         synchronize: configService.get<string>(envVariableKeys.nodeEnv) !== 'production',
         logging: true,
@@ -115,6 +120,7 @@ import { HttpLoggingMiddleware } from './common/middleware/http-logging.middlewa
     UsabilityServiceModule,
     OrdersModule,
     PaymentsModule,
+    ReviewsModule,
     HealthModule,
   ],
   controllers: [AppController],
