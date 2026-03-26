@@ -43,6 +43,8 @@ import { ReviewReply } from './reviews/entities/review-reply.entity';
 import { InquiriesModule } from './inquiries/inquiries.module';
 import { ProductInquiry } from './inquiries/entities/product-inquiry.entity';
 import { ProductInquiryAnswer } from './inquiries/entities/product-inquiry-answer.entity';
+import { FeaturedProduct } from './featured-products/entities/featured-product.entity';
+import { FeaturedProductsModule } from './featured-products/featured-products.module';
 import { HttpLoggingMiddleware } from './common/middleware/http-logging.middleware';
 
 @Module({
@@ -103,6 +105,7 @@ import { HttpLoggingMiddleware } from './common/middleware/http-logging.middlewa
           ReviewReply,
           ProductInquiry,
           ProductInquiryAnswer,
+          FeaturedProduct,
         ],
         synchronize: configService.get<string>(envVariableKeys.nodeEnv) !== 'production',
         logging: true,
@@ -128,6 +131,7 @@ import { HttpLoggingMiddleware } from './common/middleware/http-logging.middlewa
     ReviewsModule,
     InquiriesModule,
     HealthModule,
+    FeaturedProductsModule,
   ],
   controllers: [AppController],
   providers: [
