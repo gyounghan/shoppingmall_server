@@ -42,7 +42,8 @@ export class InquiriesService {
     });
     const saved = await this.inquiriesRepository.save(inquiry);
     const full = await this.inquiriesRepository.findById(saved.id);
-    return new InquiryResponseDto(full as any);
+    if (!full) throw new NotFoundException('문의를 찾을 수 없습니다.');
+    return new InquiryResponseDto(full);
   }
 
   async findByProduct(
@@ -140,7 +141,8 @@ export class InquiriesService {
     await this.inquiriesRepository.saveAnswer(answer);
 
     const full = await this.inquiriesRepository.findById(inquiryId);
-    return new InquiryResponseDto(full as any);
+    if (!full) throw new NotFoundException('문의를 찾을 수 없습니다.');
+    return new InquiryResponseDto(full);
   }
 
   async updateAnswer(
@@ -162,7 +164,8 @@ export class InquiriesService {
     await this.inquiriesRepository.saveAnswer(answer);
 
     const full = await this.inquiriesRepository.findById(inquiryId);
-    return new InquiryResponseDto(full as any);
+    if (!full) throw new NotFoundException('문의를 찾을 수 없습니다.');
+    return new InquiryResponseDto(full);
   }
 
   async removeAnswer(productId: string, inquiryId: string): Promise<void> {

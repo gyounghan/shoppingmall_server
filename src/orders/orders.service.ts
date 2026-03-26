@@ -85,15 +85,17 @@ export class OrdersService {
     const page = query.page ?? 1;
     const take = query.take ?? 20;
 
-    const data = await Promise.all(
-      orders.map(async (order) => {
-        const [items, payment] = await Promise.all([
-          this.ordersRepository.findItemsByOrderId(order.id),
-          this.ordersRepository.findPaymentByOrderId(order.id),
-        ]);
-        return new OrderResponseDto(order, items, payment as any);
-      }),
-    );
+    const orderIds = orders.map((o) => o.id);
+    const [allItems, allPayments] = await Promise.all([
+      this.ordersRepository.findItemsByOrderIds(orderIds),
+      this.ordersRepository.findPaymentsByOrderIds(orderIds),
+    ]);
+
+    const data = orders.map((order) => {
+      const items = allItems.filter((i) => i.orderId === order.id);
+      const payment = allPayments.find((p) => p.orderId === order.id) ?? null;
+      return new OrderResponseDto(order, items, payment);
+    });
 
     return new PaginatedResponseDto(data, total, page, take);
   }
@@ -104,13 +106,13 @@ export class OrdersService {
       throw new NotFoundException(`주문을 찾을 수 없습니다. (ID: ${id})`);
     }
 
-    const updated = await this.ordersRepository.updateStatus(id, dto.status);
-    const [items, payment] = await Promise.all([
+    const [updated, items, payment] = await Promise.all([
+      this.ordersRepository.updateStatus(id, dto.status),
       this.ordersRepository.findItemsByOrderId(id),
       this.ordersRepository.findPaymentByOrderId(id),
     ]);
 
-    return new OrderResponseDto(updated, items, payment as any);
+    return new OrderResponseDto(updated, items, payment);
   }
 
   async findPurchasedProducts(
@@ -125,19 +127,19 @@ export class OrdersService {
   async findMine(userId: string): Promise<OrderResponseDto[]> {
     const orders = await this.ordersRepository.findOrdersByUser(userId);
 
-    return Promise.all(
-      orders.map(async (order) => {
-        const [items, payment] = await Promise.all([
-          this.ordersRepository.findItemsByOrderId(order.id),
-          this.ordersRepository.findPaymentByOrderId(order.id),
-        ]);
-        if (!payment) {
-          throw new NotFoundException(
-            `결제 정보를 찾을 수 없습니다. (orderId: ${order.id})`,
-          );
-        }
-        return new OrderResponseDto(order, items, payment);
-      }),
-    );
+    const orderIds = orders.map((o) => o.id);
+    const [allItems, allPayments] = await Promise.all([
+      this.ordersRepository.findItemsByOrderIds(orderIds),
+      this.ordersRepository.findPaymentsByOrderIds(orderIds),
+    ]);
+
+    return orders.map((order) => {
+      const items = allItems.filter((i) => i.orderId === order.id);
+      const payment = allPayments.find((p) => p.orderId === order.id) ?? null;
+      if (!payment) {
+        throw new NotFoundException(`결제 정보를 찾을 수 없습니다. (orderId: ${order.id})`);
+      }
+      return new OrderResponseDto(order, items, payment);
+    });
   }
 }

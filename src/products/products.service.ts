@@ -46,8 +46,8 @@ export class ProductsService {
       throw new NotFoundException(`제품을 찾을 수 없습니다. (ID: ${id})`);
     }
 
-    product.viewCount += 1;
-    await this.productsRepository.save(product);
+    await this.productsRepository.incrementViewCount(id);
+    product.viewCount += 1; // 응답 DTO용 낙관적 반영
 
     const { images, options, compatibility, recommendations } =
       await this.productsRepository.findRelatedData(id);

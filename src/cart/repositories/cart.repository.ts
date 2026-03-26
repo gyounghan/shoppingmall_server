@@ -67,6 +67,11 @@ export class CartRepository {
     return this.cartItemRepo.create(data as CartItem);
   }
 
+  /** quantity 원자적 증가 (race condition 방지) */
+  incrementQuantity(id: string, amount: number): Promise<void> {
+    return this.cartItemRepo.increment({ id }, 'quantity', amount).then(() => undefined);
+  }
+
   save(item: CartItem): Promise<CartItem> {
     return this.cartItemRepo.save(item);
   }

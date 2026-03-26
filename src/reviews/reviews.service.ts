@@ -50,7 +50,8 @@ export class ReviewsService {
     await this.syncProductRating(productId);
 
     const full = await this.reviewsRepository.findById(saved.id);
-    return new ReviewResponseDto(full as any);
+    if (!full) throw new NotFoundException('리뷰를 찾을 수 없습니다.');
+    return new ReviewResponseDto(full);
   }
 
   async findByProduct(
@@ -136,7 +137,8 @@ export class ReviewsService {
     await this.reviewsRepository.saveReply(reply);
 
     const full = await this.reviewsRepository.findById(reviewId);
-    return new ReviewResponseDto(full as any);
+    if (!full) throw new NotFoundException('리뷰를 찾을 수 없습니다.');
+    return new ReviewResponseDto(full);
   }
 
   async updateReply(
@@ -158,7 +160,8 @@ export class ReviewsService {
     await this.reviewsRepository.saveReply(reply);
 
     const full = await this.reviewsRepository.findById(reviewId);
-    return new ReviewResponseDto(full as any);
+    if (!full) throw new NotFoundException('리뷰를 찾을 수 없습니다.');
+    return new ReviewResponseDto(full);
   }
 
   async removeReply(productId: string, reviewId: string): Promise<void> {

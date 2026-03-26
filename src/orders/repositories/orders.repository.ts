@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Repository } from 'typeorm';
+import { FindOptionsWhere, In, IsNull, Repository } from 'typeorm';
 import { Order, OrderStatus } from '../entities/order.entity';
 import { OrderItem } from '../entities/order-item.entity';
 import { Payment } from '../../payments/entities/payment.entity';
@@ -61,6 +61,10 @@ export class OrdersRepository {
     });
   }
 
+  findById(id: string): Promise<Order | null> {
+    return this.orderRepo.findOne({ where: { id } });
+  }
+
   findItemsByOrderId(orderId: string): Promise<OrderItem[]> {
     return this.orderItemRepo.find({ where: { orderId } });
   }
@@ -69,22 +73,30 @@ export class OrdersRepository {
     return this.paymentRepo.findOne({ where: { orderId } });
   }
 
+  /** 여러 주문의 아이템을 한 번에 조회 (N+1 방지) */
+  findItemsByOrderIds(orderIds: string[]): Promise<OrderItem[]> {
+    if (orderIds.length === 0) return Promise.resolve([]);
+    return this.orderItemRepo.find({ where: { orderId: In(orderIds) } });
+  }
+
+  /** 여러 주문의 결제 정보를 한 번에 조회 (N+1 방지) */
+  findPaymentsByOrderIds(orderIds: string[]): Promise<Payment[]> {
+    if (orderIds.length === 0) return Promise.resolve([]);
+    return this.paymentRepo.find({ where: { orderId: In(orderIds) } });
+  }
+
   findAll(query: QueryOrderDto): Promise<[Order[], number]> {
     const { page = 1, take = 20, status, userId } = query;
-    const where: Record<string, unknown> = {};
-    if (status) where['status'] = status;
-    if (userId) where['userId'] = userId;
+    const where: FindOptionsWhere<Order> = {};
+    if (status) where.status = status;
+    if (userId) where.userId = userId;
 
     return this.orderRepo.findAndCount({
-      where: where as any,
+      where,
       order: { createdAt: 'DESC' },
       skip: (page - 1) * take,
       take,
     });
-  }
-
-  findById(id: string): Promise<Order | null> {
-    return this.orderRepo.findOne({ where: { id } });
   }
 
   async updateStatus(id: string, status: OrderStatus): Promise<Order> {
@@ -97,7 +109,6 @@ export class OrdersRepository {
     page: number,
     take: number,
   ): Promise<{ products: (Product & { purchasedAt: Date })[]; total: number }> {
-    // 중복 없이 구매한 제품 목록, 가장 최근 구매일 기준 정렬
     const qb = this.productRepo
       .createQueryBuilder('p')
       .innerJoin('order_items', 'oi', 'oi.productId = p.id')

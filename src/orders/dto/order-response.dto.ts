@@ -37,13 +37,13 @@ export class OrderResponseDto {
     unitPrice: number;
   }[];
 
-  @ApiProperty({ description: '결제 정보' })
+  @ApiProperty({ description: '결제 정보', nullable: true })
   payment: {
     id: string;
     paymentMethod: string;
     amount: number;
     status: PaymentStatus;
-  };
+  } | null;
 
   @ApiProperty({ description: '생성일' })
   createdAt: Date;
@@ -51,7 +51,7 @@ export class OrderResponseDto {
   @ApiProperty({ description: '수정일' })
   updatedAt: Date;
 
-  constructor(order: Order, items: OrderItem[], payment: Payment) {
+  constructor(order: Order, items: OrderItem[], payment: Payment | null) {
     this.id = order.id;
     this.userId = order.userId ?? undefined;
     this.guestName = order.guestName ?? undefined;
@@ -67,12 +67,14 @@ export class OrderResponseDto {
       quantity: item.quantity,
       unitPrice: Number(item.unitPrice),
     }));
-    this.payment = {
-      id: payment.id,
-      paymentMethod: payment.paymentMethod,
-      amount: Number(payment.amount),
-      status: payment.status,
-    };
+    this.payment = payment
+      ? {
+          id: payment.id,
+          paymentMethod: payment.paymentMethod,
+          amount: Number(payment.amount),
+          status: payment.status,
+        }
+      : null;
     this.createdAt = order.createdAt;
     this.updatedAt = order.updatedAt;
   }

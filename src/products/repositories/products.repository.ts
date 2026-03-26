@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
 import { Product } from '../entities/product.entity';
 import { ProductImage } from '../entities/product-image.entity';
 import { ProductOption } from '../entities/product-option.entity';
@@ -45,102 +45,22 @@ export class ProductsRepository {
     return this.productRepo.findOne({ where: { id } });
   }
 
-  async findAll(queryDto: QueryProductDto): Promise<[Product[], number]> {
-    const {
-      brandId,
-      categoryId,
-      tag,
-      search,
-      minPrice,
-      maxPrice,
-      minRating,
-      isActive = true,
-      sortBy = SortField.CREATED_AT,
-      sortOrder = SortOrder.DESC,
-      page = 1,
-      take = 20,
-    } = queryDto;
-
-    const qb = this.productRepo.createQueryBuilder('product');
-    qb.where('product.isActive = :isActive', { isActive });
-
-    if (brandId) {
-      qb.andWhere('product.brandId = :brandId', { brandId });
-    }
-    if (categoryId) {
-      qb.andWhere('product.categoryId = :categoryId', { categoryId });
-    }
-    if (tag) {
-      qb.andWhere('product.tag = :tag', { tag });
-    }
-    if (search) {
-      qb.andWhere('product.name LIKE :search', { search: `%${search}%` });
-    }
-    if (minPrice !== undefined || maxPrice !== undefined) {
-      const priceMin = minPrice ?? 0;
-      const priceMax = maxPrice ?? Number.MAX_SAFE_INTEGER;
-      qb.andWhere('product.price BETWEEN :minPrice AND :maxPrice', {
-        minPrice: priceMin,
-        maxPrice: priceMax,
-      });
-    }
-    if (minRating !== undefined) {
-      qb.andWhere('product.rating >= :minRating', { minRating });
-    }
-
-    qb.orderBy(`product.${sortBy}`, sortOrder);
-    qb.skip((page - 1) * take).take(take);
-
-    return qb.getManyAndCount();
+  /** viewCount 원자적 증가 (race condition 방지) */
+  incrementViewCount(id: string): Promise<void> {
+    return this.productRepo.increment({ id }, 'viewCount', 1).then(() => undefined);
   }
 
-  async findAllByCategoryIds(
+  findAll(queryDto: QueryProductDto): Promise<[Product[], number]> {
+    return this.buildProductQuery(queryDto).getManyAndCount();
+  }
+
+  findAllByCategoryIds(
     categoryIds: string[],
     queryDto: QueryProductDto,
   ): Promise<[Product[], number]> {
-    const {
-      brandId,
-      tag,
-      search,
-      minPrice,
-      maxPrice,
-      minRating,
-      isActive = true,
-      sortBy = SortField.CREATED_AT,
-      sortOrder = SortOrder.DESC,
-      page = 1,
-      take = 20,
-    } = queryDto;
-
-    const qb = this.productRepo.createQueryBuilder('product');
-    qb.where('product.isActive = :isActive', { isActive })
-      .andWhere('product.categoryId IN (:...categoryIds)', { categoryIds });
-
-    if (brandId) {
-      qb.andWhere('product.brandId = :brandId', { brandId });
-    }
-    if (tag) {
-      qb.andWhere('product.tag = :tag', { tag });
-    }
-    if (search) {
-      qb.andWhere('product.name LIKE :search', { search: `%${search}%` });
-    }
-    if (minPrice !== undefined || maxPrice !== undefined) {
-      const priceMin = minPrice ?? 0;
-      const priceMax = maxPrice ?? Number.MAX_SAFE_INTEGER;
-      qb.andWhere('product.price BETWEEN :minPrice AND :maxPrice', {
-        minPrice: priceMin,
-        maxPrice: priceMax,
-      });
-    }
-    if (minRating !== undefined) {
-      qb.andWhere('product.rating >= :minRating', { minRating });
-    }
-
-    qb.orderBy(`product.${sortBy}`, sortOrder);
-    qb.skip((page - 1) * take).take(take);
-
-    return qb.getManyAndCount();
+    return this.buildProductQuery(queryDto)
+      .andWhere('product.categoryId IN (:...categoryIds)', { categoryIds })
+      .getManyAndCount();
   }
 
   async findRelatedData(productId: string): Promise<ProductRelatedData> {
@@ -182,5 +102,54 @@ export class ProductsRepository {
       select: ['id'],
     });
     return children.map((c) => c.id);
+  }
+
+  /**
+   * 공통 상품 쿼리 빌더 — findAll / findAllByCategoryIds 에서 재사용
+   * categoryIds 필터는 호출부에서 andWhere로 추가
+   */
+  private buildProductQuery(queryDto: QueryProductDto): SelectQueryBuilder<Product> {
+    const {
+      brandId,
+      tag,
+      search,
+      minPrice,
+      maxPrice,
+      minRating,
+      isActive = true,
+      sortBy = SortField.CREATED_AT,
+      sortOrder = SortOrder.DESC,
+      page = 1,
+      take = 20,
+    } = queryDto;
+
+    const qb = this.productRepo
+      .createQueryBuilder('product')
+      .where('product.isActive = :isActive', { isActive });
+
+    if (brandId) {
+      qb.andWhere('product.brandId = :brandId', { brandId });
+    }
+    if (tag) {
+      qb.andWhere('product.tag = :tag', { tag });
+    }
+    if (search) {
+      qb.andWhere('product.name LIKE :search', { search: `%${search}%` });
+    }
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      qb.andWhere('product.price BETWEEN :minPrice AND :maxPrice', {
+        minPrice: minPrice ?? 0,
+        maxPrice: maxPrice ?? Number.MAX_SAFE_INTEGER,
+      });
+    }
+    if (minRating !== undefined) {
+      qb.andWhere('product.rating >= :minRating', { minRating });
+    }
+
+    qb.orderBy(`product.${sortBy}`, sortOrder)
+      .skip((page - 1) * take)
+      .take(take);
+
+    return qb;
   }
 }

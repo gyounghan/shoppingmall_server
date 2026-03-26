@@ -26,7 +26,8 @@ export class LecturesService {
     const lecture = await this.lecturesRepository.findById(id);
     if (!lecture) throw new NotFoundException(`강의를 찾을 수 없습니다. (ID: ${id})`);
     await this.lecturesRepository.incrementViews(id);
-    return new LectureResponseDto({ ...lecture, views: lecture.views + 1 } as any);
+    lecture.views += 1; // 응답 DTO용 낙관적 반영
+    return new LectureResponseDto(lecture);
   }
 
   async create(dto: CreateLectureDto): Promise<LectureResponseDto> {

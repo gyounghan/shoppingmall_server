@@ -40,8 +40,9 @@ export class CartService {
     );
 
     if (existingItem) {
-      existingItem.quantity += createCartItemDto.quantity;
-      const updatedItem = await this.cartRepository.save(existingItem);
+      await this.cartRepository.incrementQuantity(existingItem.id, createCartItemDto.quantity);
+      const updatedItem = await this.cartRepository.findOneByIdWithRelations(existingItem.id);
+      if (!updatedItem) throw new NotFoundException('장바구니 아이템을 찾을 수 없습니다.');
       return new CartItemResponseDto(updatedItem);
     }
 
