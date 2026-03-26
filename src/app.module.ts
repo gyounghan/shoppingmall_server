@@ -49,6 +49,8 @@ import { Lecture } from './lectures/entities/lecture.entity';
 import { LecturesModule } from './lectures/lectures.module';
 import { Faq } from './faqs/entities/faq.entity';
 import { FaqsModule } from './faqs/faqs.module';
+import { Notice } from './notices/entities/notice.entity';
+import { NoticesModule } from './notices/notices.module';
 import { HttpLoggingMiddleware } from './common/middleware/http-logging.middleware';
 
 @Module({
@@ -112,6 +114,7 @@ import { HttpLoggingMiddleware } from './common/middleware/http-logging.middlewa
           FeaturedProduct,
           Lecture,
           Faq,
+          Notice,
         ],
         synchronize: configService.get<string>(envVariableKeys.nodeEnv) !== 'production',
         logging: true,
@@ -140,6 +143,7 @@ import { HttpLoggingMiddleware } from './common/middleware/http-logging.middlewa
     FeaturedProductsModule,
     LecturesModule,
     FaqsModule,
+    NoticesModule,
   ],
   controllers: [AppController],
   providers: [
