@@ -1,21 +1,23 @@
 import { DataSource } from 'typeorm';
-import { SimulatorSet } from './entities/simulator-set.entity';
+import { SimulatorSet, SimulatorType } from './entities/simulator-set.entity';
 import { SimulatorSetItem } from './entities/simulator-set-item.entity';
 import { Product } from '../products/entities/product.entity';
 
 interface SimulatorSetSeedDef {
+  type: SimulatorType;
   name: string;
   description: string;
   productNames: string[];
 }
 
 /**
- * 시뮬레이터 세트 시드: 프리미엄 / 가심비 / 가성비
+ * 시뮬레이터 세트 시드: 어선용(프리미엄/가심비/가성비), 레저용(프리미엄/가심비/가성비)
  */
 const simulatorSetsSeedData: SimulatorSetSeedDef[] = [
   {
-    name: '프리미엄',
-    description: '최고급 사양. 최상위 라인업으로 완벽한 선박 장비 구성.',
+    type: SimulatorType.FISHING_VESSEL,
+    name: '어선용 프리미엄',
+    description: '[어선용] 최고급 사양. 최상위 라인업으로 완벽한 선박 장비 구성.',
     productNames: [
       'HDS PRO 시리즈',
       'NSS evo3S 시리즈(심라드/SIMRAD)',
@@ -29,8 +31,9 @@ const simulatorSetsSeedData: SimulatorSetSeedDef[] = [
     ],
   },
   {
-    name: '가심비',
-    description: '감성과 품질의 균형. 중급 사양으로 만족스러운 구성.',
+    type: SimulatorType.FISHING_VESSEL,
+    name: '어선용 가심비',
+    description: '[어선용] 감성과 품질의 균형. 중급 사양으로 만족스러운 구성.',
     productNames: [
       'Elite FS 시리즈',
       'S2009',
@@ -44,8 +47,9 @@ const simulatorSetsSeedData: SimulatorSetSeedDef[] = [
     ],
   },
   {
-    name: '가성비',
-    description: '실용적 구성. 합리적인 가격으로 기본 기능 충족.',
+    type: SimulatorType.FISHING_VESSEL,
+    name: '어선용 가성비',
+    description: '[어선용] 실용적 구성. 합리적인 가격으로 기본 기능 충족.',
     productNames: [
       '이글 시리즈',
       'GPSMAP 79s',
@@ -62,6 +66,44 @@ const simulatorSetsSeedData: SimulatorSetSeedDef[] = [
       '휴즈홀더 / 휴즈',
     ],
   },
+  // ─── 레저용 ────────────────────────────────────────────────────────────
+  {
+    type: SimulatorType.LEISURE,
+    name: '레저용 프리미엄',
+    description: '[레저용] 최고급 사양. 레저 낚시를 위한 프리미엄 장비 구성.',
+    productNames: [
+      'HDS PRO 시리즈',
+      'HALO',
+      'Recon 해수용',
+      '액티브타켓 라이브소나',
+      '프리시젼-9',
+      'Active-XS DualBand',
+    ],
+  },
+  {
+    type: SimulatorType.LEISURE,
+    name: '레저용 가심비',
+    description: '[레저용] 감성과 실용의 균형. 레저 낚시를 즐기는 중급 장비 구성.',
+    productNames: [
+      'Elite FS 시리즈',
+      'HALO24',
+      'Point-1',
+      '액티브이미징 HD 3-in-1',
+      'EM305PE',
+    ],
+  },
+  {
+    type: SimulatorType.LEISURE,
+    name: '레저용 가성비',
+    description: '[레저용] 합리적인 가격으로 레저 낚시 입문을 위한 기본 구성.',
+    productNames: [
+      '이글 시리즈',
+      'GPSMAP 79s',
+      '썬커버',
+      '수온센서',
+      '스포티',
+    ],
+  },
 ];
 
 export async function seedSimulatorSets(dataSource: DataSource) {
@@ -73,9 +115,10 @@ export async function seedSimulatorSets(dataSource: DataSource) {
   const productByName = new Map(products.map((p) => [p.name, p]));
 
   for (const def of simulatorSetsSeedData) {
-    let set = await setRepo.findOne({ where: { name: def.name } });
+    let set = await setRepo.findOne({ where: { name: def.name, type: def.type } });
     if (!set) {
       set = setRepo.create({
+        type: def.type,
         name: def.name,
         description: def.description,
         isActive: true,

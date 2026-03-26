@@ -39,7 +39,7 @@ export class SimulatorController {
     @Request() req,
     @Body() createDto: CreateSimulatorSetDto,
   ): Promise<SimulatorSetResponseDto> {
-    return this.simulatorService.create(req.user.id, createDto);
+    return this.simulatorService.create(req.user.id, req.user.role, createDto);
   }
 
   @Get()

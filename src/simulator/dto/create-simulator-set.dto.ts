@@ -2,6 +2,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsEnum,
   IsOptional,
   IsString,
   MaxLength,
@@ -9,6 +10,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { SimulatorType } from '../entities/simulator-set.entity';
 
 class CreateSimulatorSetItemDto {
   @ApiProperty({ description: '상품 ID', example: 'uuid-string' })
@@ -21,6 +23,14 @@ class CreateSimulatorSetItemDto {
 }
 
 export class CreateSimulatorSetDto {
+  @ApiProperty({
+    description: '시뮬레이터 타입',
+    enum: SimulatorType,
+    example: SimulatorType.FISHING_VESSEL,
+  })
+  @IsEnum(SimulatorType)
+  type: SimulatorType;
+
   @ApiProperty({ description: '시뮬레이터 세트명', example: '바다낚시 입문 세트', maxLength: 100 })
   @IsString()
   @MaxLength(100)

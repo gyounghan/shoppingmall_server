@@ -10,6 +10,11 @@ import {
 } from 'typeorm';
 import { User } from '../../auth/entities/user.entity';
 
+export enum SimulatorType {
+  FISHING_VESSEL = 'fishing_vessel',
+  LEISURE = 'leisure',
+}
+
 @Entity('simulator_sets')
 export class SimulatorSet {
   @PrimaryGeneratedColumn('uuid')
@@ -19,9 +24,17 @@ export class SimulatorSet {
   @Column({ type: 'varchar', length: 50, nullable: true })
   userId?: string;
 
-  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @ManyToOne(() => User, { onDelete: 'CASCADE', eager: true })
   @JoinColumn({ name: 'userId' })
   user?: User;
+
+  @Index()
+  @Column({
+    type: 'enum',
+    enum: SimulatorType,
+    nullable: true,
+  })
+  type?: SimulatorType;
 
   @Column({ type: 'varchar', length: 100 })
   name: string;

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { SimulatorSet } from '../entities/simulator-set.entity';
+import { SimulatorSet, SimulatorType } from '../entities/simulator-set.entity';
 import { SimulatorSetItem } from '../entities/simulator-set-item.entity';
 
 export class SimulatorSetResponseDto {
@@ -8,6 +8,12 @@ export class SimulatorSetResponseDto {
 
   @ApiPropertyOptional({ description: '사용자 ID' })
   userId?: string;
+
+  @ApiPropertyOptional({ description: '작성자 이름' })
+  userName?: string;
+
+  @ApiPropertyOptional({ description: '시뮬레이터 타입', enum: SimulatorType })
+  type?: SimulatorType;
 
   @ApiProperty({ description: '세트명', example: '바다낚시 입문 세트' })
   name: string;
@@ -34,6 +40,8 @@ export class SimulatorSetResponseDto {
   constructor(simulatorSet: SimulatorSet, items: SimulatorSetItem[]) {
     this.id = simulatorSet.id;
     this.userId = simulatorSet.userId;
+    this.userName = simulatorSet.user?.name;
+    this.type = simulatorSet.type;
     this.name = simulatorSet.name;
     this.description = simulatorSet.description;
     this.isActive = simulatorSet.isActive;

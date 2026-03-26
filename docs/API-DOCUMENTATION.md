@@ -1017,6 +1017,20 @@ DELETE /wishlist/product/:productId
 
 ## 9. 시뮬레이터 세트 (Simulator Sets)
 
+> 모든 엔드포인트는 JWT 인증 필요 (`Authorization: Bearer <token>`)
+
+### 9.0 시뮬레이터 타입 (SimulatorType)
+
+| 값 | 설명 |
+|----|------|
+| `fishing_vessel` | 어선용 |
+| `leisure` | 레저용 |
+
+- **일반 사용자**: 타입별 최대 3개까지 등록 가능 (어선용 3개 + 레저용 3개 = 최대 6개)
+- **관리자**: 제한 없음
+
+---
+
 ### 9.1 시뮬레이터 세트 목록 조회
 
 ```
@@ -1027,10 +1041,11 @@ GET /simulator/sets
 
 | 파라미터 | 타입 | 필수 | 설명 |
 |----------|------|------|------|
-| search | string | X | 검색어 |
+| type | string | X | 타입 필터 (`fishing_vessel` \| `leisure`) |
+| search | string | X | 검색어 (세트명) |
 | isActive | boolean | X | 활성화 여부 |
-| page | number | X | 페이지 |
-| take | number | X | 페이지당 개수 (1~100) |
+| page | number | X | 페이지 (기본: 1) |
+| take | number | X | 페이지당 개수 1~100 (기본: 20) |
 
 **Response** `200 OK`
 
@@ -1039,7 +1054,10 @@ GET /simulator/sets
   "data": [
     {
       "id": "uuid",
-      "name": "세트명",
+      "userId": "uuid",
+      "userName": "홍길동",
+      "type": "fishing_vessel",
+      "name": "어선용 프리미엄",
       "description": "설명",
       "isActive": true,
       "items": [
@@ -1068,7 +1086,7 @@ GET /simulator/sets
 GET /simulator/sets/:id
 ```
 
-**Response** `200 OK`  
+**Response** `200 OK`
 (목록의 단일 객체와 동일)
 
 ---
@@ -1083,6 +1101,7 @@ POST /simulator/sets
 
 ```json
 {
+  "type": "fishing_vessel",
   "name": "세트명",
   "description": "설명",
   "isActive": true,
@@ -1097,14 +1116,22 @@ POST /simulator/sets
 
 | 필드 | 타입 | 필수 | 제약 |
 |------|------|------|------|
+| type | string | O | `fishing_vessel` \| `leisure` |
 | name | string | O | 최대 100자 |
 | description | string | X | - |
-| isActive | boolean | X | - |
+| isActive | boolean | X | 기본 `true` |
 | items | array | O | 최소 1개 |
 | items[].productId | string | O | 상품 UUID |
-| items[].categoryId | string | O | 카테고리 UUID (클라이언트 배치용) |
+| items[].categoryId | string | O | 카테고리 UUID |
 
 **Response** `201 Created`
+
+**Error**
+
+| 코드 | 설명 |
+|------|------|
+| 400 | 타입별 최대 3개 초과 (관리자 제외) |
+| 401 | 인증 필요 |
 
 ---
 
@@ -1114,7 +1141,7 @@ POST /simulator/sets
 PATCH /simulator/sets/:id
 ```
 
-**Request Body**  
+**Request Body**
 (생성과 동일, 모든 필드 선택)
 
 **Response** `200 OK`

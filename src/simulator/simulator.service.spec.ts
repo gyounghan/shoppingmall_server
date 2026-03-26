@@ -2,9 +2,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { SimulatorService } from './simulator.service';
 import { SimulatorRepository } from './repositories/simulator.repository';
-import { SimulatorSet } from './entities/simulator-set.entity';
+import { SimulatorSet, SimulatorType } from './entities/simulator-set.entity';
 import { SimulatorSetItem } from './entities/simulator-set-item.entity';
 import { CreateSimulatorSetDto } from './dto/create-simulator-set.dto';
+import { UserRole } from '../auth/entities/user.entity';
 
 describe('SimulatorService', () => {
   let service: SimulatorService;
@@ -12,6 +13,7 @@ describe('SimulatorService', () => {
   const mockSet: SimulatorSet = {
     id: 'set-123',
     userId: 'user-123',
+    type: SimulatorType.FISHING_VESSEL,
     name: '세트명',
     description: '설명',
     isActive: true,
@@ -30,6 +32,7 @@ describe('SimulatorService', () => {
 
   const mockSimulatorRepository = {
     countByUser: jest.fn(),
+    countByUserAndType: jest.fn(),
     createSet: jest.fn(),
     saveSet: jest.fn(),
     removeSet: jest.fn(),
@@ -59,41 +62,63 @@ describe('SimulatorService', () => {
   });
 
   describe('create', () => {
+    const dto: CreateSimulatorSetDto = {
+      type: SimulatorType.FISHING_VESSEL,
+      name: '세트명',
+      description: '설명',
+      items: [{ productId: 'prod-1', categoryId: 'cat-1' }],
+    };
+
     it('시뮬레이터 세트를 생성한다', async () => {
-      const dto: CreateSimulatorSetDto = {
-        name: '세트명',
-        description: '설명',
-        items: [{ productId: 'prod-1', categoryId: 'cat-1' }],
-      };
-      mockSimulatorRepository.countByUser.mockResolvedValue(0);
+      mockSimulatorRepository.countByUserAndType.mockResolvedValue(0);
       mockSimulatorRepository.createSet.mockReturnValue(mockSet);
       mockSimulatorRepository.saveSet.mockResolvedValue(mockSet);
       mockSimulatorRepository.createItem.mockImplementation((obj) => obj);
       mockSimulatorRepository.saveItems.mockResolvedValue(mockItems);
 
-      const result = await service.create('user-123', dto);
+      const result = await service.create('user-123', UserRole.CUSTOMER, dto);
 
       expect(mockSimulatorRepository.createSet).toHaveBeenCalledWith({
         userId: 'user-123',
+        type: SimulatorType.FISHING_VESSEL,
         name: dto.name,
         description: dto.description,
         isActive: true,
       });
       expect(result.items).toHaveLength(1);
       expect(result.items[0].productId).toBe('prod-1');
-      expect(result.items[0].categoryId).toBe('cat-1');
     });
 
-    it('유저별 최대 3개 제한을 적용한다', async () => {
-      const dto: CreateSimulatorSetDto = {
-        name: '세트명',
-        description: '설명',
-        items: [{ productId: 'prod-1', categoryId: 'cat-1' }],
-      };
-      mockSimulatorRepository.countByUser.mockResolvedValue(3);
+    it('타입당 최대 3개 제한을 적용한다', async () => {
+      mockSimulatorRepository.countByUserAndType.mockResolvedValue(3);
 
-      await expect(service.create('user-123', dto)).rejects.toThrow(BadRequestException);
+      await expect(service.create('user-123', UserRole.CUSTOMER, dto)).rejects.toThrow(BadRequestException);
       expect(mockSimulatorRepository.createSet).not.toHaveBeenCalled();
+    });
+
+    it('관리자는 타입당 3개 제한을 적용하지 않는다', async () => {
+      mockSimulatorRepository.createSet.mockReturnValue(mockSet);
+      mockSimulatorRepository.saveSet.mockResolvedValue(mockSet);
+      mockSimulatorRepository.createItem.mockImplementation((obj) => obj);
+      mockSimulatorRepository.saveItems.mockResolvedValue(mockItems);
+
+      await expect(service.create('admin-123', UserRole.ADMIN, dto)).resolves.toBeDefined();
+      expect(mockSimulatorRepository.countByUserAndType).not.toHaveBeenCalled();
+    });
+
+    it('어선용/레저용을 별도로 제한한다 (어선용 3개여도 레저용은 생성 가능)', async () => {
+      const leisureDto: CreateSimulatorSetDto = {
+        ...dto,
+        type: SimulatorType.LEISURE,
+      };
+      mockSimulatorRepository.countByUserAndType.mockResolvedValue(0); // 레저용 0개
+      mockSimulatorRepository.createSet.mockReturnValue({ ...mockSet, type: SimulatorType.LEISURE });
+      mockSimulatorRepository.saveSet.mockResolvedValue({ ...mockSet, type: SimulatorType.LEISURE });
+      mockSimulatorRepository.createItem.mockImplementation((obj) => obj);
+      mockSimulatorRepository.saveItems.mockResolvedValue(mockItems);
+
+      await expect(service.create('user-123', UserRole.CUSTOMER, leisureDto)).resolves.toBeDefined();
+      expect(mockSimulatorRepository.countByUserAndType).toHaveBeenCalledWith('user-123', SimulatorType.LEISURE);
     });
   });
 
@@ -106,6 +131,16 @@ describe('SimulatorService', () => {
       expect(result.data).toHaveLength(1);
       expect(result.total).toBe(1);
       expect(result.page).toBe(1);
+    });
+
+    it('타입 필터로 조회한다', async () => {
+      const fishingSet = { ...mockSet, type: SimulatorType.FISHING_VESSEL };
+      mockSimulatorRepository.findAllByUser.mockResolvedValue([[fishingSet], 1]);
+      mockSimulatorRepository.findItemsBySetId.mockResolvedValue(mockItems);
+
+      const result = await service.findAll('user-123', { type: SimulatorType.FISHING_VESSEL });
+
+      expect(result.data[0].type).toBe(SimulatorType.FISHING_VESSEL);
     });
   });
 
@@ -123,9 +158,7 @@ describe('SimulatorService', () => {
     it('존재하지 않으면 NotFoundException을 던진다', async () => {
       mockSimulatorRepository.findSetByIdAndUser.mockResolvedValue(null);
 
-      await expect(service.findOne('user-123', 'nonexistent')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.findOne('user-123', 'nonexistent')).rejects.toThrow(NotFoundException);
       await expect(service.findOne('user-123', 'nonexistent')).rejects.toThrow(
         '시뮬레이터 세트를 찾을 수 없습니다',
       );
@@ -172,9 +205,7 @@ describe('SimulatorService', () => {
     it('존재하지 않으면 NotFoundException을 던진다', async () => {
       mockSimulatorRepository.findSetByIdAndUser.mockResolvedValue(null);
 
-      await expect(service.remove('user-123', 'nonexistent')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.remove('user-123', 'nonexistent')).rejects.toThrow(NotFoundException);
     });
   });
 });

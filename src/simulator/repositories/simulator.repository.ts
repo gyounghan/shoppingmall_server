@@ -18,6 +18,10 @@ export class SimulatorRepository {
     return this.simulatorSetRepo.count({ where: { userId } });
   }
 
+  countByUserAndType(userId: string, type: import('../entities/simulator-set.entity').SimulatorType): Promise<number> {
+    return this.simulatorSetRepo.count({ where: { userId, type } });
+  }
+
   createSet(data: Partial<SimulatorSet>): SimulatorSet {
     return this.simulatorSetRepo.create(data as SimulatorSet);
   }
@@ -58,10 +62,16 @@ export class SimulatorRepository {
   ): Promise<[SimulatorSet[], number]> {
     const { search, isActive, page = 1, take = 20 } = queryDto;
 
+    const { type } = queryDto;
+
     const qb = this.simulatorSetRepo
       .createQueryBuilder('set')
+      .leftJoinAndSelect('set.user', 'user')
       .where('set.userId = :userId', { userId });
 
+    if (type) {
+      qb.andWhere('set.type = :type', { type });
+    }
     if (search) {
       qb.andWhere('set.name LIKE :search', { search: `%${search}%` });
     }

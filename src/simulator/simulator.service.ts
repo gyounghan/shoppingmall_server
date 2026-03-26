@@ -7,6 +7,7 @@ import {
   SimulatorSetResponseDto,
 } from './dto/simulator-set-response.dto';
 import { SimulatorRepository } from './repositories/simulator.repository';
+import { UserRole } from '../auth/entities/user.entity';
 
 @Injectable()
 export class SimulatorService {
@@ -14,14 +15,18 @@ export class SimulatorService {
 
   constructor(private readonly simulatorRepository: SimulatorRepository) {}
 
-  async create(userId: string, createDto: CreateSimulatorSetDto): Promise<SimulatorSetResponseDto> {
-    const ownedSetCount = await this.simulatorRepository.countByUser(userId);
-    if (ownedSetCount >= SimulatorService.MAX_SIMULATOR_SETS_PER_USER) {
-      throw new BadRequestException('유저별 시뮬레이터는 최대 3개까지 등록할 수 있습니다.');
+  async create(userId: string, userRole: UserRole, createDto: CreateSimulatorSetDto): Promise<SimulatorSetResponseDto> {
+    if (userRole !== UserRole.ADMIN) {
+      const typeCount = await this.simulatorRepository.countByUserAndType(userId, createDto.type);
+      if (typeCount >= SimulatorService.MAX_SIMULATOR_SETS_PER_USER) {
+        const typeLabel = createDto.type === 'fishing_vessel' ? '어선용' : '레저용';
+        throw new BadRequestException(`${typeLabel} 시뮬레이터는 최대 3개까지 등록할 수 있습니다.`);
+      }
     }
 
     const simulatorSet = this.simulatorRepository.createSet({
       userId,
+      type: createDto.type,
       name: createDto.name,
       description: createDto.description ?? null,
       isActive: createDto.isActive ?? true,

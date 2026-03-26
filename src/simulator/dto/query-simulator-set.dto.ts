@@ -1,8 +1,18 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { SimulatorType } from '../entities/simulator-set.entity';
 
 export class QuerySimulatorSetDto {
+  @ApiPropertyOptional({
+    description: '시뮬레이터 타입 필터',
+    enum: SimulatorType,
+    example: SimulatorType.FISHING_VESSEL,
+  })
+  @IsOptional()
+  @IsEnum(SimulatorType)
+  type?: SimulatorType;
+
   @ApiPropertyOptional({ description: '검색어 (세트명)', example: '바다낚시' })
   @IsOptional()
   @IsString()
