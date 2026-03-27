@@ -230,6 +230,23 @@ export class ProductsService {
     return new ProductResponseDto(saved);
   }
 
+  // ─── 옵션(모델) 관리 ──────────────────────────────────────────────────────
+
+  getOptions(productId: string) {
+    return this.productsRepository.findOptionsByProductId(productId);
+  }
+
+  async addOption(productId: string, name: string, price: number, order: number) {
+    const product = await this.productsRepository.findById(productId);
+    if (!product) throw new NotFoundException(`제품을 찾을 수 없습니다. (ID: ${productId})`);
+    const option = this.productsRepository.createOption({ productId, name, price, order, isActive: true });
+    return this.productsRepository.saveOption(option);
+  }
+
+  async removeOption(productId: string, optionId: string): Promise<void> {
+    await this.productsRepository.deleteOption(optionId);
+  }
+
   // ─── 같이 구매 그룹 관리 ──────────────────────────────────────────────────
 
   getCompanionGroups(productId: string) {

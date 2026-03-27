@@ -108,6 +108,27 @@ export class ProductsRepository {
     return { images, options, compatibility, recommendations, seriesProducts, companionGroups };
   }
 
+  // ─── 옵션(모델) 관련 ──────────────────────────────────────────────────────
+
+  findOptionsByProductId(productId: string): Promise<ProductOption[]> {
+    return this.optionRepo.find({
+      where: { productId, isActive: true },
+      order: { order: 'ASC' },
+    });
+  }
+
+  createOption(data: Partial<ProductOption>): ProductOption {
+    return this.optionRepo.create(data as ProductOption);
+  }
+
+  saveOption(option: ProductOption): Promise<ProductOption> {
+    return this.optionRepo.save(option);
+  }
+
+  async deleteOption(id: string): Promise<void> {
+    await this.optionRepo.delete(id);
+  }
+
   // ─── 시리즈 관련 ───────────────────────────────────────────────────────────
 
   findAllSeries(): Promise<ProductSeries[]> {

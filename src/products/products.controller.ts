@@ -226,6 +226,40 @@ export class ProductsController {
     return this.productsService.assignSeries(id, body.seriesId);
   }
 
+  // ─── 옵션(모델) 관리 ──────────────────────────────────────────────────────
+
+  @Get(':id/options')
+  @ApiOperation({ summary: '상품 옵션(모델) 목록 조회' })
+  getOptions(@Param('id') id: string) {
+    return this.productsService.getOptions(id);
+  }
+
+  @Post(':id/options')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '상품 옵션(모델) 추가 (관리자)' })
+  addOption(
+    @Param('id') id: string,
+    @Body() body: { name: string; price: number; order?: number },
+  ) {
+    return this.productsService.addOption(id, body.name, body.price, body.order ?? 0);
+  }
+
+  @Delete(':id/options/:optionId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '상품 옵션(모델) 삭제 (관리자)' })
+  async removeOption(
+    @Param('id') id: string,
+    @Param('optionId') optionId: string,
+  ): Promise<void> {
+    return this.productsService.removeOption(id, optionId);
+  }
+
   // ─── 같이 구매 그룹 관리 ──────────────────────────────────────────────────
 
   @Get(':id/companion-groups')
