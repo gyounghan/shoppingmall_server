@@ -11,6 +11,7 @@ import {
 } from './dto/product-response.dto';
 import { ProductsRepository } from './repositories/products.repository';
 import { ProductRecommendation } from './entities/product-recommendation.entity';
+import { Brand } from '../brands/entities/brand.entity';
 
 @Injectable()
 export class ProductsService {
@@ -18,6 +19,8 @@ export class ProductsService {
     private readonly productsRepository: ProductsRepository,
     @InjectRepository(ProductRecommendation)
     private readonly recRepo: Repository<ProductRecommendation>,
+    @InjectRepository(Brand)
+    private readonly brandRepo: Repository<Brand>,
   ) {}
 
   async create(createProductDto: CreateProductDto): Promise<ProductResponseDto> {
@@ -97,7 +100,13 @@ export class ProductsService {
     brandId: string,
     queryDto: QueryProductDto,
   ): Promise<PaginatedProductResponseDto> {
-    return this.findAll({ ...queryDto, brandId });
+    // slug로 조회한 경우(UUID 아님) → 실제 UUID로 변환
+    let resolvedBrandId = brandId;
+    if (!brandId.includes('-')) {
+      const brand = await this.brandRepo.findOne({ where: { slug: brandId } });
+      if (brand) resolvedBrandId = brand.id;
+    }
+    return this.findAll({ ...queryDto, brandId: resolvedBrandId });
   }
 
   async getProductsByCategory(
