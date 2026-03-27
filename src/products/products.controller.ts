@@ -65,7 +65,7 @@ export class ProductsController {
     @Query('limit') limit?: number,
     @Query('sortBy') sortBy?: SortField,
   ): Promise<ProductResponseDto[]> {
-    const limitNum = limit ? parseInt(limit.toString(), 10) : 5;
+    const limitNum = Math.min(100, Math.max(1, limit ? parseInt(limit.toString(), 10) : 5));
     return this.productsService.getTopProducts(limitNum, sortBy);
   }
 

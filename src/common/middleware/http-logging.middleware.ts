@@ -10,7 +10,7 @@ export class HttpLoggingMiddleware implements NestMiddleware {
     const userAgent = req.get('user-agent') ?? '';
     const startTime = Date.now();
 
-    res.on('finish', () => {
+    res.once('finish', () => {
       const { statusCode } = res;
       const contentLength = res.get('content-length') ?? '-';
       const responseTime = Date.now() - startTime;

@@ -30,7 +30,7 @@ export class SimulatorSet {
   @Column({ type: 'varchar', length: 50, nullable: true })
   userId?: string;
 
-  @ManyToOne(() => User, { onDelete: 'CASCADE', eager: true })
+  @ManyToOne(() => User, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'userId' })
   user?: User;
 

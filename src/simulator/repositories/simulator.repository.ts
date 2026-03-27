@@ -77,7 +77,7 @@ export class SimulatorRepository {
   }
 
   findSetByIdAndUser(id: string, userId: string): Promise<SimulatorSet | null> {
-    return this.simulatorSetRepo.findOne({ where: { id, userId } });
+    return this.simulatorSetRepo.findOne({ where: { id, userId }, relations: ['user'] });
   }
 
   async findAllByUser(

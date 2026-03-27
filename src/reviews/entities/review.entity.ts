@@ -41,7 +41,7 @@ export class Review {
   @Column({ type: 'text' })
   content: string;
 
-  @OneToOne(() => ReviewReply, (reply) => reply.review, { nullable: true, cascade: true, eager: true })
+  @OneToOne(() => ReviewReply, (reply) => reply.review, { nullable: true, cascade: true })
   reply: ReviewReply | null;
 
   @CreateDateColumn()

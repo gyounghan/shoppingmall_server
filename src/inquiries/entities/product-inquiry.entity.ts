@@ -43,7 +43,6 @@ export class ProductInquiry {
   @OneToOne(() => ProductInquiryAnswer, (answer) => answer.inquiry, {
     nullable: true,
     cascade: true,
-    eager: true,
   })
   answer: ProductInquiryAnswer | null;
 
