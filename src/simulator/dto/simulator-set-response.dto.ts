@@ -32,6 +32,7 @@ export class SimulatorSetResponseDto {
     id: string;
     productId: string;
     productName: string | null;
+    productImage: string | null;
     categoryId: string;
     categoryName: string | null;
     categorySlug: string | null;
@@ -56,6 +57,7 @@ export class SimulatorSetResponseDto {
       id: item.id,
       productId: item.productId,
       productName: item.product?.name ?? null,
+      productImage: item.product?.image ?? null,
       categoryId: item.categoryId,
       categoryName: item.category?.name ?? null,
       categorySlug: item.category?.slug ?? null,
