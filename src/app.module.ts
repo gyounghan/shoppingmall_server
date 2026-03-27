@@ -21,6 +21,9 @@ import { ProductImage } from './products/entities/product-image.entity';
 import { ProductOption } from './products/entities/product-option.entity';
 import { ProductCompatibility } from './products/entities/product-compatibility.entity';
 import { ProductRecommendation } from './products/entities/product-recommendation.entity';
+import { ProductSeries } from './products/entities/product-series.entity';
+import { ProductCompanionGroup } from './products/entities/product-companion-group.entity';
+import { ProductCompanionItem } from './products/entities/product-companion-item.entity';
 import { CartItem } from './cart/entities/cart-item.entity';
 import { WishlistItem } from './wishlist/entities/wishlist-item.entity';
 import { SimulatorSet } from './simulator/entities/simulator-set.entity';
@@ -100,6 +103,9 @@ import { HttpLoggingMiddleware } from './common/middleware/http-logging.middlewa
           ProductOption,
           ProductCompatibility,
           ProductRecommendation,
+          ProductSeries,
+          ProductCompanionGroup,
+          ProductCompanionItem,
           CartItem,
           WishlistItem,
           SimulatorSet,
