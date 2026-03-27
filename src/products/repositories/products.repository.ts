@@ -58,7 +58,8 @@ export class ProductsRepository {
     categoryIds: string[],
     queryDto: QueryProductDto,
   ): Promise<[Product[], number]> {
-    return this.buildProductQuery(queryDto)
+    // categoryId exact-match 대신 IN 절로 대체하므로 categoryId 제거
+    return this.buildProductQuery({ ...queryDto, categoryId: undefined })
       .andWhere('product.categoryId IN (:...categoryIds)', { categoryIds })
       .getManyAndCount();
   }
@@ -106,10 +107,11 @@ export class ProductsRepository {
 
   /**
    * 공통 상품 쿼리 빌더 — findAll / findAllByCategoryIds 에서 재사용
-   * categoryIds 필터는 호출부에서 andWhere로 추가
+   * categoryIds(IN 절) 필터는 호출부에서 andWhere로 추가
    */
   private buildProductQuery(queryDto: QueryProductDto): SelectQueryBuilder<Product> {
     const {
+      categoryId,
       brandId,
       tag,
       search,
@@ -127,6 +129,9 @@ export class ProductsRepository {
       .createQueryBuilder('product')
       .where('product.isActive = :isActive', { isActive });
 
+    if (categoryId) {
+      qb.andWhere('product.categoryId = :categoryId', { categoryId });
+    }
     if (brandId) {
       qb.andWhere('product.brandId = :brandId', { brandId });
     }
