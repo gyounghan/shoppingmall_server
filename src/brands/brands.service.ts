@@ -8,7 +8,6 @@ import { CreateBrandDto } from './dto/create-brand.dto';
 import { UpdateBrandDto } from './dto/update-brand.dto';
 import { QueryBrandDto } from './dto/query-brand.dto';
 import { BrandResponseDto } from './dto/brand-response.dto';
-import { ProductsService } from '../products/products.service';
 import { envVariableKeys } from '../common/env-variable-keys';
 import { BrandsRepository } from './repositories/brands.repository';
 
@@ -18,7 +17,6 @@ export class BrandsService {
 
   constructor(
     private readonly brandsRepository: BrandsRepository,
-    private readonly productsService: ProductsService,
     private readonly configService: ConfigService,
   ) {
     const port = this.configService.get<number>(envVariableKeys.port) || 3000;
@@ -47,21 +45,8 @@ export class BrandsService {
   }
 
   async findAll(queryDto: QueryBrandDto): Promise<BrandResponseDto[]> {
-    const brands = await this.brandsRepository.findAll(queryDto);
-
-    const brandsWithCount = await Promise.all(
-      brands.map(async (brand) => {
-        const products = await this.productsService.findAll({
-          brandId: brand.id,
-          page: 1,
-          take: 1,
-        });
-        brand.productCount = products.total;
-        return brand;
-      }),
-    );
-
-    return brandsWithCount.map((brand) => new BrandResponseDto(brand, this.baseUrl));
+    const brands = await this.brandsRepository.findAllWithProductCounts(queryDto);
+    return brands.map((brand) => new BrandResponseDto(brand, this.baseUrl));
   }
 
   async findOne(idOrSlug: string): Promise<BrandResponseDto> {
@@ -73,12 +58,7 @@ export class BrandsService {
       );
     }
 
-    const products = await this.productsService.findAll({
-      brandId: brand.id,
-      page: 1,
-      take: 1,
-    });
-    brand.productCount = products.total;
+    brand.productCount = await this.brandsRepository.countActiveProductsForBrand(brand.id);
 
     return new BrandResponseDto(brand, this.baseUrl);
   }

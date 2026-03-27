@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 import { CreateOrderDto, CreateGuestOrderDto } from './dto/create-order.dto';
 import { OrderResponseDto } from './dto/order-response.dto';
 import { PurchasedProductResponseDto } from './dto/purchased-product-response.dto';
@@ -6,10 +8,17 @@ import { QueryOrderDto } from './dto/query-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { PaginatedResponseDto } from '../common/dto/paginated-response.dto';
 import { OrdersRepository } from './repositories/orders.repository';
+import { Order } from './entities/order.entity';
+import { OrderItem } from './entities/order-item.entity';
+import { Payment } from '../payments/entities/payment.entity';
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly ordersRepository: OrdersRepository) {}
+  constructor(
+    private readonly ordersRepository: OrdersRepository,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
+  ) {}
 
   async create(userId: string | null, createDto: CreateOrderDto): Promise<OrderResponseDto> {
     const productIds = createDto.items.map((item) => item.productId);
@@ -37,33 +46,46 @@ export class OrdersService {
     const isGuest = userId === null;
     const guestDto = createDto as CreateGuestOrderDto;
 
-    const order = this.ordersRepository.createOrder({
-      userId: isGuest ? null : userId,
-      guestName: isGuest ? guestDto.guestName : null,
-      guestEmail: isGuest ? guestDto.guestEmail : null,
-      guestPhone: isGuest ? guestDto.guestPhone : null,
-      totalAmount,
-      note: createDto.note ?? null,
-      phone: createDto.phone ?? null,
-      zipCode: createDto.zipCode ?? null,
-      address: createDto.address ?? null,
-      addressDetail: createDto.addressDetail ?? null,
-    });
-    const savedOrder = await this.ordersRepository.saveOrder(order);
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
-    const orderItems = orderItemsPayload.map((item) =>
-      this.ordersRepository.createOrderItem({ orderId: savedOrder.id, ...item }),
-    );
-    const savedItems = await this.ordersRepository.saveOrderItems(orderItems);
+    try {
+      const orderEntity = queryRunner.manager.create(Order, {
+        userId: isGuest ? null : userId,
+        guestName: isGuest ? guestDto.guestName : null,
+        guestEmail: isGuest ? guestDto.guestEmail : null,
+        guestPhone: isGuest ? guestDto.guestPhone : null,
+        totalAmount,
+        note: createDto.note ?? null,
+        phone: createDto.phone ?? null,
+        zipCode: createDto.zipCode ?? null,
+        address: createDto.address ?? null,
+        addressDetail: createDto.addressDetail ?? null,
+      });
+      const savedOrder = await queryRunner.manager.save(Order, orderEntity);
 
-    const payment = this.ordersRepository.createPayment({
-      orderId: savedOrder.id,
-      paymentMethod: createDto.paymentMethod,
-      amount: totalAmount,
-    });
-    const savedPayment = await this.ordersRepository.savePayment(payment);
+      const orderItemEntities = orderItemsPayload.map((item) =>
+        queryRunner.manager.create(OrderItem, { orderId: savedOrder.id, ...item }),
+      );
+      const savedItems = await queryRunner.manager.save(OrderItem, orderItemEntities);
 
-    return new OrderResponseDto(savedOrder, savedItems, savedPayment);
+      const paymentEntity = queryRunner.manager.create(Payment, {
+        orderId: savedOrder.id,
+        paymentMethod: createDto.paymentMethod,
+        amount: totalAmount,
+      });
+      const savedPayment = await queryRunner.manager.save(Payment, paymentEntity);
+
+      await queryRunner.commitTransaction();
+
+      return new OrderResponseDto(savedOrder, savedItems, savedPayment);
+    } catch (err) {
+      await queryRunner.rollbackTransaction();
+      throw err;
+    } finally {
+      await queryRunner.release();
+    }
   }
 
   async findByGuestOrderId(orderId: string, email: string): Promise<OrderResponseDto> {
