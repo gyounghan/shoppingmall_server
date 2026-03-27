@@ -4,6 +4,8 @@ import { ProductImage } from '../entities/product-image.entity';
 import { ProductOption } from '../entities/product-option.entity';
 import { ProductCompatibility } from '../entities/product-compatibility.entity';
 import { ProductRecommendation } from '../entities/product-recommendation.entity';
+import { ProductSeries } from '../entities/product-series.entity';
+import { ProductCompanionGroup } from '../entities/product-companion-group.entity';
 
 export class ProductResponseDto {
   @ApiProperty({ description: '상품 ID' })
@@ -114,12 +116,30 @@ export class ProductDetailResponseDto extends ProductResponseDto {
     order: number;
   }[];
 
+  @ApiPropertyOptional({ description: '시리즈 정보', nullable: true })
+  series: {
+    id: string;
+    name: string;
+    products: { id: string; name: string; price: number; image: string | null }[];
+  } | null;
+
+  @ApiProperty({ description: '같이 구매 그룹 목록', type: 'array', items: { type: 'object' } })
+  companionGroups: {
+    id: string;
+    label: string;
+    isRequired: boolean;
+    order: number;
+    items: { id: string; product: ProductResponseDto; order: number }[];
+  }[];
+
   constructor(
     product: Product,
     images: ProductImage[],
     options: ProductOption[],
     compatibilityProducts: ProductCompatibility[],
     recommendationProducts: ProductRecommendation[],
+    seriesProducts: Product[] = [],
+    companionGroups: ProductCompanionGroup[] = [],
   ) {
     super(product);
     this.images = images.map((img) => ({
@@ -144,6 +164,33 @@ export class ProductDetailResponseDto extends ProductResponseDto {
       id: rp.id,
       product: new ProductResponseDto(rp.recommendedProduct),
       order: rp.order,
+    }));
+
+    if (product.seriesId && product.series && seriesProducts.length > 0) {
+      this.series = {
+        id: product.series.id,
+        name: product.series.name,
+        products: seriesProducts.map((p) => ({
+          id: p.id,
+          name: p.name,
+          price: Number(p.price),
+          image: p.image,
+        })),
+      };
+    } else {
+      this.series = null;
+    }
+
+    this.companionGroups = companionGroups.map((g) => ({
+      id: g.id,
+      label: g.label,
+      isRequired: g.isRequired,
+      order: g.order,
+      items: (g.items ?? []).map((item) => ({
+        id: item.id,
+        product: new ProductResponseDto(item.companionProduct),
+        order: item.order,
+      })),
     }));
   }
 }

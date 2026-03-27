@@ -10,6 +10,9 @@ import { ProductRecommendation } from './entities/product-recommendation.entity'
 import { Category } from '../categories/entities/category.entity';
 import { Brand } from '../brands/entities/brand.entity';
 import { ProductsRepository } from './repositories/products.repository';
+import { ProductSeries } from './entities/product-series.entity';
+import { ProductCompanionGroup } from './entities/product-companion-group.entity';
+import { ProductCompanionItem } from './entities/product-companion-item.entity';
 
 @Module({
   imports: [
@@ -21,6 +24,9 @@ import { ProductsRepository } from './repositories/products.repository';
       ProductOption,
       ProductCompatibility,
       ProductRecommendation,
+      ProductSeries,
+      ProductCompanionGroup,
+      ProductCompanionItem,
     ]),
   ],
   controllers: [ProductsController],

@@ -20,6 +20,8 @@ describe('ProductsService', () => {
     tag: null,
     brandId: 'brand-1',
     categoryId: 'cat-1',
+    seriesId: null,
+    series: null,
     stock: 10,
     discountRate: 0,
     rating: 0,
@@ -36,6 +38,8 @@ describe('ProductsService', () => {
     options: [],
     compatibility: [],
     recommendations: [],
+    seriesProducts: [],
+    companionGroups: [],
   };
 
   const mockProductsRepository = {
@@ -48,13 +52,20 @@ describe('ProductsService', () => {
     getTopProducts: jest.fn(),
     findMainCategory: jest.fn(),
     findChildCategoryIds: jest.fn().mockResolvedValue([]),
+    findSeriesById: jest.fn().mockResolvedValue(null),
+    findAllSeries: jest.fn().mockResolvedValue([]),
   };
+
+  const mockRecRepo = { find: jest.fn().mockResolvedValue([]), findOne: jest.fn(), save: jest.fn(), delete: jest.fn(), create: jest.fn() };
+  const mockBrandRepo = { findOne: jest.fn().mockResolvedValue(null) };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProductsService,
         { provide: ProductsRepository, useValue: mockProductsRepository },
+        { provide: 'ProductRecommendationRepository', useValue: mockRecRepo },
+        { provide: 'BrandRepository', useValue: mockBrandRepo },
       ],
     }).compile();
 

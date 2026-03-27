@@ -6,6 +6,9 @@ import { ProductImage } from '../entities/product-image.entity';
 import { ProductOption } from '../entities/product-option.entity';
 import { ProductCompatibility } from '../entities/product-compatibility.entity';
 import { ProductRecommendation } from '../entities/product-recommendation.entity';
+import { ProductSeries } from '../entities/product-series.entity';
+import { ProductCompanionGroup } from '../entities/product-companion-group.entity';
+import { ProductCompanionItem } from '../entities/product-companion-item.entity';
 import { Category } from '../../categories/entities/category.entity';
 import { QueryProductDto, SortField, SortOrder } from '../dto/query-product.dto';
 
@@ -14,6 +17,8 @@ export interface ProductRelatedData {
   options: ProductOption[];
   compatibility: ProductCompatibility[];
   recommendations: ProductRecommendation[];
+  seriesProducts: Product[];
+  companionGroups: ProductCompanionGroup[];
 }
 
 @Injectable()
@@ -29,6 +34,12 @@ export class ProductsRepository {
     private readonly compatRepo: Repository<ProductCompatibility>,
     @InjectRepository(ProductRecommendation)
     private readonly recoRepo: Repository<ProductRecommendation>,
+    @InjectRepository(ProductSeries)
+    private readonly seriesRepo: Repository<ProductSeries>,
+    @InjectRepository(ProductCompanionGroup)
+    private readonly companionGroupRepo: Repository<ProductCompanionGroup>,
+    @InjectRepository(ProductCompanionItem)
+    private readonly companionItemRepo: Repository<ProductCompanionItem>,
     @InjectRepository(Category)
     private readonly categoryRepo: Repository<Category>,
   ) {}
@@ -64,8 +75,8 @@ export class ProductsRepository {
       .getManyAndCount();
   }
 
-  async findRelatedData(productId: string): Promise<ProductRelatedData> {
-    const [images, options, compatibility, recommendations] = await Promise.all([
+  async findRelatedData(productId: string, product: Product): Promise<ProductRelatedData> {
+    const [images, options, compatibility, recommendations, companionGroups] = await Promise.all([
       this.imageRepo.find({ where: { productId }, order: { order: 'ASC' } }),
       this.optionRepo.find({ where: { productId, isActive: true }, order: { order: 'ASC' } }),
       this.compatRepo.find({
@@ -78,9 +89,92 @@ export class ProductsRepository {
         relations: ['recommendedProduct'],
         order: { order: 'ASC' },
       }),
+      this.companionGroupRepo.find({
+        where: { productId },
+        relations: ['items', 'items.companionProduct'],
+        order: { order: 'ASC' },
+      }),
     ]);
 
-    return { images, options, compatibility, recommendations };
+    // 시리즈 내 다른 제품들 조회
+    let seriesProducts: Product[] = [];
+    if (product.seriesId) {
+      seriesProducts = await this.productRepo.find({
+        where: { seriesId: product.seriesId, isActive: true },
+        order: { name: 'ASC' },
+      });
+    }
+
+    return { images, options, compatibility, recommendations, seriesProducts, companionGroups };
+  }
+
+  // ─── 시리즈 관련 ───────────────────────────────────────────────────────────
+
+  findAllSeries(): Promise<ProductSeries[]> {
+    return this.seriesRepo.find({ where: { isActive: true }, order: { name: 'ASC' } });
+  }
+
+  createSeries(data: Partial<ProductSeries>): ProductSeries {
+    return this.seriesRepo.create(data as ProductSeries);
+  }
+
+  saveSeries(series: ProductSeries): Promise<ProductSeries> {
+    return this.seriesRepo.save(series);
+  }
+
+  findSeriesById(id: string): Promise<ProductSeries | null> {
+    return this.seriesRepo.findOne({ where: { id } });
+  }
+
+  async deleteSeries(id: string): Promise<void> {
+    // 해당 시리즈 소속 제품들의 seriesId를 null로 초기화
+    await this.productRepo.update({ seriesId: id }, { seriesId: null });
+    await this.seriesRepo.delete(id);
+  }
+
+  // ─── 같이 구매 그룹 관련 ──────────────────────────────────────────────────
+
+  findCompanionGroups(productId: string): Promise<ProductCompanionGroup[]> {
+    return this.companionGroupRepo.find({
+      where: { productId },
+      relations: ['items', 'items.companionProduct'],
+      order: { order: 'ASC' },
+    });
+  }
+
+  createCompanionGroup(data: Partial<ProductCompanionGroup>): ProductCompanionGroup {
+    return this.companionGroupRepo.create(data as ProductCompanionGroup);
+  }
+
+  saveCompanionGroup(group: ProductCompanionGroup): Promise<ProductCompanionGroup> {
+    return this.companionGroupRepo.save(group);
+  }
+
+  findCompanionGroupById(id: string): Promise<ProductCompanionGroup | null> {
+    return this.companionGroupRepo.findOne({
+      where: { id },
+      relations: ['items', 'items.companionProduct'],
+    });
+  }
+
+  async deleteCompanionGroup(id: string): Promise<void> {
+    await this.companionGroupRepo.delete(id);
+  }
+
+  createCompanionItem(data: Partial<ProductCompanionItem>): ProductCompanionItem {
+    return this.companionItemRepo.create(data as ProductCompanionItem);
+  }
+
+  saveCompanionItem(item: ProductCompanionItem): Promise<ProductCompanionItem> {
+    return this.companionItemRepo.save(item);
+  }
+
+  findCompanionItemById(id: string): Promise<ProductCompanionItem | null> {
+    return this.companionItemRepo.findOne({ where: { id } });
+  }
+
+  async deleteCompanionItem(id: string): Promise<void> {
+    await this.companionItemRepo.delete(id);
   }
 
   getTopProducts(limit: number, sortBy: SortField): Promise<Product[]> {

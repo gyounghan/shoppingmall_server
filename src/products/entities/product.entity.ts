@@ -5,7 +5,10 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   Index,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
+import { ProductSeries } from './product-series.entity';
 
 export enum ProductTag {
   BEST = 'BEST',
@@ -39,6 +42,14 @@ export class Product {
     nullable: true,
   })
   tag: ProductTag | null;
+
+  @Index()
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  seriesId: string | null;
+
+  @ManyToOne(() => ProductSeries, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'seriesId' })
+  series: ProductSeries | null;
 
   @Index()
   @Column({ type: 'varchar', length: 50 })

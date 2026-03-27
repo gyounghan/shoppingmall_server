@@ -11,6 +11,7 @@ import {
 } from './dto/product-response.dto';
 import { ProductsRepository } from './repositories/products.repository';
 import { ProductRecommendation } from './entities/product-recommendation.entity';
+import { ProductSeries } from './entities/product-series.entity';
 import { Brand } from '../brands/entities/brand.entity';
 
 @Injectable()
@@ -50,10 +51,15 @@ export class ProductsService {
     }
 
     await this.productsRepository.incrementViewCount(id);
-    product.viewCount += 1; // 응답 DTO용 낙관적 반영
+    product.viewCount += 1;
 
-    const { images, options, compatibility, recommendations } =
-      await this.productsRepository.findRelatedData(id);
+    // series 관계 로드
+    if (product.seriesId) {
+      product.series = await this.productsRepository.findSeriesById(product.seriesId);
+    }
+
+    const { images, options, compatibility, recommendations, seriesProducts, companionGroups } =
+      await this.productsRepository.findRelatedData(id, product);
 
     return new ProductDetailResponseDto(
       product,
@@ -61,6 +67,8 @@ export class ProductsService {
       options,
       compatibility,
       recommendations,
+      seriesProducts,
+      companionGroups,
     );
   }
 
@@ -191,5 +199,77 @@ export class ProductsService {
       recommendedProductId: productId,
     });
     await this.recRepo.delete(recId);
+  }
+
+  // ─── 시리즈 관리 ──────────────────────────────────────────────────────────
+
+  getAllSeries() {
+    return this.productsRepository.findAllSeries();
+  }
+
+  async createSeries(name: string, slug?: string): Promise<ProductSeries> {
+    const series = this.productsRepository.createSeries({ name, slug: slug ?? null });
+    return this.productsRepository.saveSeries(series);
+  }
+
+  async deleteSeries(id: string): Promise<void> {
+    const series = await this.productsRepository.findSeriesById(id);
+    if (!series) throw new NotFoundException(`시리즈를 찾을 수 없습니다. (ID: ${id})`);
+    await this.productsRepository.deleteSeries(id);
+  }
+
+  async assignSeries(productId: string, seriesId: string | null): Promise<ProductResponseDto> {
+    const product = await this.productsRepository.findById(productId);
+    if (!product) throw new NotFoundException(`제품을 찾을 수 없습니다. (ID: ${productId})`);
+    if (seriesId) {
+      const series = await this.productsRepository.findSeriesById(seriesId);
+      if (!series) throw new NotFoundException(`시리즈를 찾을 수 없습니다. (ID: ${seriesId})`);
+    }
+    product.seriesId = seriesId;
+    const saved = await this.productsRepository.save(product);
+    return new ProductResponseDto(saved);
+  }
+
+  // ─── 같이 구매 그룹 관리 ──────────────────────────────────────────────────
+
+  getCompanionGroups(productId: string) {
+    return this.productsRepository.findCompanionGroups(productId);
+  }
+
+  async addCompanionGroup(productId: string, label: string, isRequired: boolean, order: number) {
+    const product = await this.productsRepository.findById(productId);
+    if (!product) throw new NotFoundException(`제품을 찾을 수 없습니다. (ID: ${productId})`);
+    const group = this.productsRepository.createCompanionGroup({ productId, label, isRequired, order });
+    return this.productsRepository.saveCompanionGroup(group);
+  }
+
+  async updateCompanionGroup(groupId: string, label: string, isRequired: boolean, order: number) {
+    const group = await this.productsRepository.findCompanionGroupById(groupId);
+    if (!group) throw new NotFoundException(`그룹을 찾을 수 없습니다. (ID: ${groupId})`);
+    group.label = label;
+    group.isRequired = isRequired;
+    group.order = order;
+    return this.productsRepository.saveCompanionGroup(group);
+  }
+
+  async removeCompanionGroup(productId: string, groupId: string): Promise<void> {
+    const group = await this.productsRepository.findCompanionGroupById(groupId);
+    if (!group || group.productId !== productId) return;
+    await this.productsRepository.deleteCompanionGroup(groupId);
+  }
+
+  async addCompanionItem(groupId: string, companionProductId: string, order: number) {
+    const group = await this.productsRepository.findCompanionGroupById(groupId);
+    if (!group) throw new NotFoundException(`그룹을 찾을 수 없습니다. (ID: ${groupId})`);
+    const item = this.productsRepository.createCompanionItem({ groupId, companionProductId, order });
+    const saved = await this.productsRepository.saveCompanionItem(item);
+    // 저장 후 전체 그룹 재조회
+    return this.productsRepository.findCompanionGroupById(groupId);
+  }
+
+  async removeCompanionItem(groupId: string, itemId: string): Promise<void> {
+    const item = await this.productsRepository.findCompanionItemById(itemId);
+    if (!item || item.groupId !== groupId) return;
+    await this.productsRepository.deleteCompanionItem(itemId);
   }
 }

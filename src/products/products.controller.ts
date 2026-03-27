@@ -179,13 +179,122 @@ export class ProductsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
   @ApiOperation({ summary: '장비 연결 삭제 (관리자)' })
-  @ApiParam({ name: 'id', description: '상품 ID' })
-  @ApiParam({ name: 'recId', description: '연결 ID' })
-  @ApiResponse({ status: 204, description: '연결 삭제 성공' })
   async removeRecommendation(
     @Param('id') id: string,
     @Param('recId') recId: string,
   ): Promise<void> {
     return this.productsService.removeRecommendation(id, recId);
+  }
+
+  // ─── 시리즈 관리 ──────────────────────────────────────────────────────────
+
+  @Get('series')
+  @ApiOperation({ summary: '전체 시리즈 목록 조회' })
+  getAllSeries() {
+    return this.productsService.getAllSeries();
+  }
+
+  @Post('series')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '시리즈 생성 (관리자)' })
+  createSeries(@Body() body: { name: string; slug?: string }) {
+    return this.productsService.createSeries(body.name, body.slug);
+  }
+
+  @Delete('series/:seriesId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '시리즈 삭제 (관리자)' })
+  async deleteSeries(@Param('seriesId') seriesId: string): Promise<void> {
+    return this.productsService.deleteSeries(seriesId);
+  }
+
+  @Patch(':id/series')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '제품에 시리즈 지정 (관리자)', description: 'seriesId: null 이면 해제' })
+  assignSeries(
+    @Param('id') id: string,
+    @Body() body: { seriesId: string | null },
+  ) {
+    return this.productsService.assignSeries(id, body.seriesId);
+  }
+
+  // ─── 같이 구매 그룹 관리 ──────────────────────────────────────────────────
+
+  @Get(':id/companion-groups')
+  @ApiOperation({ summary: '같이 구매 그룹 목록 조회' })
+  getCompanionGroups(@Param('id') id: string) {
+    return this.productsService.getCompanionGroups(id);
+  }
+
+  @Post(':id/companion-groups')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '같이 구매 그룹 추가 (관리자)' })
+  addCompanionGroup(
+    @Param('id') id: string,
+    @Body() body: { label: string; isRequired: boolean; order: number },
+  ) {
+    return this.productsService.addCompanionGroup(id, body.label, body.isRequired, body.order ?? 0);
+  }
+
+  @Patch(':id/companion-groups/:groupId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '같이 구매 그룹 수정 (관리자)' })
+  updateCompanionGroup(
+    @Param('groupId') groupId: string,
+    @Body() body: { label: string; isRequired: boolean; order: number },
+  ) {
+    return this.productsService.updateCompanionGroup(groupId, body.label, body.isRequired, body.order ?? 0);
+  }
+
+  @Delete(':id/companion-groups/:groupId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '같이 구매 그룹 삭제 (관리자)' })
+  async removeCompanionGroup(
+    @Param('id') id: string,
+    @Param('groupId') groupId: string,
+  ): Promise<void> {
+    return this.productsService.removeCompanionGroup(id, groupId);
+  }
+
+  @Post(':id/companion-groups/:groupId/items')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '같이 구매 아이템 추가 (관리자)' })
+  addCompanionItem(
+    @Param('groupId') groupId: string,
+    @Body() body: { companionProductId: string; order?: number },
+  ) {
+    return this.productsService.addCompanionItem(groupId, body.companionProductId, body.order ?? 0);
+  }
+
+  @Delete(':id/companion-groups/:groupId/items/:itemId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '같이 구매 아이템 삭제 (관리자)' })
+  async removeCompanionItem(
+    @Param('groupId') groupId: string,
+    @Param('itemId') itemId: string,
+  ): Promise<void> {
+    return this.productsService.removeCompanionItem(groupId, itemId);
   }
 }
