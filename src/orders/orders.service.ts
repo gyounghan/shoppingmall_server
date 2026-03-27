@@ -44,6 +44,10 @@ export class OrdersService {
       guestPhone: isGuest ? guestDto.guestPhone : null,
       totalAmount,
       note: createDto.note ?? null,
+      phone: createDto.phone ?? null,
+      zipCode: createDto.zipCode ?? null,
+      address: createDto.address ?? null,
+      addressDetail: createDto.addressDetail ?? null,
     });
     const savedOrder = await this.ordersRepository.saveOrder(order);
 

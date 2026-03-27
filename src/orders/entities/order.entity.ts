@@ -53,6 +53,18 @@ export class Order {
   })
   status: OrderStatus;
 
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  phone: string | null;
+
+  @Column({ type: 'varchar', length: 14, nullable: true })
+  zipCode: string | null;
+
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  address: string | null;
+
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  addressDetail: string | null;
+
   @Column({ type: 'varchar', length: 255, nullable: true })
   note: string | null;
 

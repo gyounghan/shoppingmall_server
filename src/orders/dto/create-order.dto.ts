@@ -45,6 +45,30 @@ export class CreateOrderDto {
   @IsString()
   @MaxLength(255)
   note?: string;
+
+  @ApiPropertyOptional({ description: '연락처 전화번호', example: '010-1234-5678', maxLength: 20 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  phone?: string;
+
+  @ApiPropertyOptional({ description: '우편번호', example: '06234', maxLength: 14 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(14)
+  zipCode?: string;
+
+  @ApiPropertyOptional({ description: '배송 주소', example: '서울시 강남구 테헤란로 123', maxLength: 255 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  address?: string;
+
+  @ApiPropertyOptional({ description: '배송 상세 주소', example: '101동 202호', maxLength: 255 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  addressDetail?: string;
 }
 
 export class CreateGuestOrderDto extends CreateOrderDto {
