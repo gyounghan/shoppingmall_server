@@ -90,11 +90,11 @@ export class QueryProductDto {
   @Min(1)
   page?: number;
 
-  @ApiPropertyOptional({ description: '페이지당 항목 수', example: 20, minimum: 1, maximum: 100 })
+  @ApiPropertyOptional({ description: '페이지당 항목 수', example: 20, minimum: 1, maximum: 500 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(500)
   take?: number;
 }

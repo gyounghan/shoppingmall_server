@@ -16,6 +16,7 @@ import { UsabilityServiceService } from './usability-service.service';
 import { CreateUsabilityServiceRequestDto } from './dto/create-usability-service-request.dto';
 import { UpdateUsabilityServiceRequestDto } from './dto/update-usability-service-request.dto';
 import { UsabilityServiceRequestResponseDto } from './dto/usability-service-request-response.dto';
+import { UsabilityServiceRequestStatus } from './entities/usability-service-request.entity';
 
 @ApiTags('사용성 서비스')
 @ApiBearerAuth()
@@ -56,5 +57,25 @@ export class UsabilityServiceController {
     @Body() updateDto: UpdateUsabilityServiceRequestDto,
   ): Promise<UsabilityServiceRequestResponseDto> {
     return this.usabilityServiceService.update(id, req.user.id, updateDto);
+  }
+
+  // ── 관리자 전용 ─────────────────────────────────────────────────────────
+
+  @Get()
+  @ApiOperation({ summary: '[관리자] 전체 사용성 서비스 요청 조회' })
+  @ApiResponse({ status: 200, type: [UsabilityServiceRequestResponseDto] })
+  async findAll(): Promise<UsabilityServiceRequestResponseDto[]> {
+    return this.usabilityServiceService.findAll();
+  }
+
+  @Patch(':id/status')
+  @ApiOperation({ summary: '[관리자] 서비스 요청 상태 변경' })
+  @ApiResponse({ status: 200, type: UsabilityServiceRequestResponseDto })
+  @ApiResponse({ status: 404, description: '요청 없음' })
+  async updateStatus(
+    @Param('id') id: string,
+    @Body('status') status: UsabilityServiceRequestStatus,
+  ): Promise<UsabilityServiceRequestResponseDto> {
+    return this.usabilityServiceService.updateStatus(id, status);
   }
 }

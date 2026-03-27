@@ -30,4 +30,12 @@ export class UsabilityServiceRepository {
   findOneByIdAndUser(id: string, userId: string): Promise<UsabilityServiceRequest | null> {
     return this.usabilityServiceRequestRepo.findOne({ where: { id, userId } });
   }
+
+  findOneById(id: string): Promise<UsabilityServiceRequest | null> {
+    return this.usabilityServiceRequestRepo.findOne({ where: { id } });
+  }
+
+  findAll(): Promise<UsabilityServiceRequest[]> {
+    return this.usabilityServiceRequestRepo.find({ order: { createdAt: 'DESC' } });
+  }
 }

@@ -44,4 +44,20 @@ export class UsabilityServiceService {
     const saved = await this.usabilityServiceRepository.save(request);
     return new UsabilityServiceRequestResponseDto(saved);
   }
+
+  async findAll(): Promise<UsabilityServiceRequestResponseDto[]> {
+    const rows = await this.usabilityServiceRepository.findAll();
+    return rows.map((row) => new UsabilityServiceRequestResponseDto(row));
+  }
+
+  async updateStatus(
+    id: string,
+    status: UsabilityServiceRequestStatus,
+  ): Promise<UsabilityServiceRequestResponseDto> {
+    const request = await this.usabilityServiceRepository.findOneById(id);
+    if (!request) throw new NotFoundException('서비스 요청을 찾을 수 없습니다.');
+    request.status = status;
+    const saved = await this.usabilityServiceRepository.save(request);
+    return new UsabilityServiceRequestResponseDto(saved);
+  }
 }
