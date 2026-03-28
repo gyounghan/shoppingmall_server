@@ -19,12 +19,12 @@ export class ProductInquiry {
   id: string;
 
   @Index()
-  @Column({ type: 'varchar', length: 50 })
-  productId: string;
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  productId: string | null;
 
-  @ManyToOne(() => Product, { onDelete: 'CASCADE' })
+  @ManyToOne(() => Product, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'productId' })
-  product: Product;
+  product?: Product | null;
 
   @Index()
   @Column({ type: 'varchar', length: 50 })

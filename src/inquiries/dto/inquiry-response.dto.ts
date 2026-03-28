@@ -22,8 +22,8 @@ export class InquiryResponseDto {
   @ApiProperty({ description: '문의 ID' })
   id: string;
 
-  @ApiProperty({ description: '상품 ID' })
-  productId: string;
+  @ApiPropertyOptional({ description: '상품 ID (일반 문의의 경우 null)', nullable: true })
+  productId: string | null;
 
   @ApiProperty({ description: '작성자 ID' })
   userId: string;

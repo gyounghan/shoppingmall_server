@@ -75,6 +75,32 @@ export class InquiriesService {
     return new PaginatedResponseDto(data, total, page, take);
   }
 
+  async createGeneral(userId: string, dto: CreateInquiryDto): Promise<InquiryResponseDto> {
+    const inquiry = this.inquiriesRepository.create({
+      productId: null,
+      userId,
+      title: dto.title,
+      content: dto.content,
+    });
+    const saved = await this.inquiriesRepository.save(inquiry);
+    const full = await this.inquiriesRepository.findById(saved.id);
+    if (!full) throw new NotFoundException('문의를 찾을 수 없습니다.');
+    return new InquiryResponseDto(full);
+  }
+
+  async removeGeneral(inquiryId: string, userId: string, userRole: UserRole): Promise<void> {
+    const inquiry = await this.inquiriesRepository.findById(inquiryId);
+    if (!inquiry || inquiry.productId !== null) {
+      throw new NotFoundException('일반 문의를 찾을 수 없습니다.');
+    }
+    const isOwner = inquiry.userId === userId;
+    const isAdmin = userRole === UserRole.ADMIN;
+    if (!isOwner && !isAdmin) {
+      throw new ForbiddenException('본인의 문의 또는 관리자만 삭제할 수 있습니다.');
+    }
+    await this.inquiriesRepository.remove(inquiry);
+  }
+
   async update(
     productId: string,
     inquiryId: string,
