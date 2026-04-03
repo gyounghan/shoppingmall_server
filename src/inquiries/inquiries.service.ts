@@ -207,4 +207,45 @@ export class InquiriesService {
 
     await this.inquiriesRepository.removeAnswer(answer);
   }
+
+  // ─── 관리자 답변 (문의 ID만으로) ─────────────────────────────────────────
+
+  async createAnswerById(
+    inquiryId: string,
+    adminId: string,
+    dto: CreateInquiryAnswerDto,
+  ): Promise<InquiryResponseDto> {
+    const inquiry = await this.inquiriesRepository.findById(inquiryId);
+    if (!inquiry) throw new NotFoundException('문의를 찾을 수 없습니다.');
+
+    const existing = await this.inquiriesRepository.findAnswerByInquiryId(inquiryId);
+    if (existing) {
+      throw new BadRequestException('이미 답변이 등록된 문의입니다. 수정 API를 사용해주세요.');
+    }
+
+    const answer = this.inquiriesRepository.createAnswer({ inquiryId, adminId, content: dto.content });
+    await this.inquiriesRepository.saveAnswer(answer);
+
+    const full = await this.inquiriesRepository.findById(inquiryId);
+    if (!full) throw new NotFoundException('문의를 찾을 수 없습니다.');
+    return new InquiryResponseDto(full);
+  }
+
+  async updateAnswerById(
+    inquiryId: string,
+    dto: CreateInquiryAnswerDto,
+  ): Promise<InquiryResponseDto> {
+    const inquiry = await this.inquiriesRepository.findById(inquiryId);
+    if (!inquiry) throw new NotFoundException('문의를 찾을 수 없습니다.');
+
+    const answer = await this.inquiriesRepository.findAnswerByInquiryId(inquiryId);
+    if (!answer) throw new NotFoundException('답변을 찾을 수 없습니다.');
+
+    answer.content = dto.content;
+    await this.inquiriesRepository.saveAnswer(answer);
+
+    const full = await this.inquiriesRepository.findById(inquiryId);
+    if (!full) throw new NotFoundException('문의를 찾을 수 없습니다.');
+    return new InquiryResponseDto(full);
+  }
 }

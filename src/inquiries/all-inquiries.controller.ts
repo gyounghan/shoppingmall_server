@@ -1,9 +1,13 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Query, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { InquiriesService } from './inquiries.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { UserRole } from '../auth/entities/user.entity';
 import { InquiryResponseDto } from './dto/inquiry-response.dto';
 import { CreateInquiryDto } from './dto/create-inquiry.dto';
+import { CreateInquiryAnswerDto } from './dto/create-inquiry-answer.dto';
 import { PaginatedResponseDto } from '../common/dto/paginated-response.dto';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
@@ -41,6 +45,40 @@ export class AllInquiriesController {
     @Request() req,
   ): Promise<void> {
     return this.inquiriesService.removeGeneral(id, req.user.id, req.user.role);
+  }
+
+  @Post(':id/answer')
+  @HttpCode(HttpStatus.CREATED)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '문의 답변 작성 (관리자, 문의 ID만으로)' })
+  @ApiParam({ name: 'id', description: '문의 ID' })
+  @ApiResponse({ status: 201, description: '답변 작성 성공', type: InquiryResponseDto })
+  @ApiResponse({ status: 400, description: '이미 답변 존재' })
+  @ApiResponse({ status: 403, description: '관리자만 가능' })
+  @ApiResponse({ status: 404, description: '문의 없음' })
+  async createAnswer(
+    @Param('id') id: string,
+    @Request() req,
+    @Body() dto: CreateInquiryAnswerDto,
+  ): Promise<InquiryResponseDto> {
+    return this.inquiriesService.createAnswerById(id, req.user.id, dto);
+  }
+
+  @Patch(':id/answer')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '문의 답변 수정 (관리자, 문의 ID만으로)' })
+  @ApiParam({ name: 'id', description: '문의 ID' })
+  @ApiResponse({ status: 200, description: '수정 성공', type: InquiryResponseDto })
+  @ApiResponse({ status: 404, description: '문의 또는 답변 없음' })
+  async updateAnswer(
+    @Param('id') id: string,
+    @Body() dto: CreateInquiryAnswerDto,
+  ): Promise<InquiryResponseDto> {
+    return this.inquiriesService.updateAnswerById(id, dto);
   }
 
   @Get()
